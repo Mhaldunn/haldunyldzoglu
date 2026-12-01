@@ -9,44 +9,31 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ortak.css">
 <style>
-/* VOICE game, focused
-   IDEA a slate board of painted number tiles; when hidden the paint is gone and you repaint them from memory
-   PICTURE the tile grid filling the stage
-   COLOUR warm dark ground, slate board, signal green and red tiles, grey unpainted tiles
-   TYPE Rubik 800 numbers
-   LAYOUT title + score row, rule strip, tile grid, paint buttons + check button below */
+/* VOICE game; IDEA a slate board of painted number tiles you repaint from memory; PICTURE the tile grid;
+   COLOUR slate, signal green and red, grey unpainted; TYPE Rubik 800; LAYOUT grid, paint buttons + check below */
 .stage{background:#2a2f33;box-shadow:inset 0 0 0 8px #3a2e26,inset 0 0 0 10px #4a3a2f;display:grid;place-items:center;padding:22px;overflow:hidden}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),var(--s));gap:calc(var(--s) * .14);justify-content:center;align-content:center}
 .tile{width:var(--s);height:var(--s);border:0;border-radius:calc(var(--s) * .18);background:#5b5a57;color:#fff;font:800 calc(var(--s) * .38) Rubik,sans-serif;font-variant-numeric:tabular-nums;display:grid;place-items:center;cursor:pointer;box-shadow:0 calc(var(--s) * .06) 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.18);touch-action:manipulation;position:relative;transition:background .15s,transform .08s}
 .tile:active{transform:scale(.95)}
 .tile.g{background:linear-gradient(#36b85c,#23893f)}
 .tile.r{background:linear-gradient(#ea4a3f,#b82520)}
-.tile.x::after{content:"";position:absolute;inset:-5px;border-radius:calc(var(--s) * .22);border:3px solid var(--bad)}
-.tile.v::after{content:"";position:absolute;inset:-5px;border-radius:calc(var(--s) * .22);border:3px solid var(--ok)}
-.tile i{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font:800 12px/18px Rubik,sans-serif;font-style:normal;padding:0 7px;border-radius:9px;white-space:nowrap}
-.tile i.g{background:#23893f;color:#fff}.tile i.r{background:#b82520;color:#fff}
+.tile.x::after,.tile.v::after{content:"";position:absolute;inset:-5px;border-radius:calc(var(--s) * .22);border:3px solid var(--bad)}
+.tile.v::after{border-color:var(--ok)}
+.tile i{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font:800 12px/18px Rubik,sans-serif;font-style:normal;padding:0 7px;border-radius:9px;white-space:nowrap;color:#fff}
+.tile i.g{background:#23893f}.tile i.r{background:#b82520}
 .memo .tile{animation:pop .2s ease-out backwards}
 @keyframes pop{from{transform:scale(.5);opacity:0}}
 .brush{display:flex;gap:8px;flex-wrap:wrap}
-.brush button{min-height:48px;border:0;border-radius:14px;padding:0 16px;font:800 16px Rubik,sans-serif;color:#fff;cursor:pointer;opacity:.55;display:flex;align-items:center;gap:8px}
-.brush button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px #fff}
+.brush button{min-height:48px;border:0;border-radius:14px;padding:0 16px;font:800 16px Rubik,sans-serif;color:#fff;cursor:pointer;opacity:.55}
+.brush button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px var(--ink)}
 .brush .bg{background:#23893f}.brush .br{background:#b82520}
-@media(max-width:600px){.stage{padding:14px}.foot .btn{flex:1}.brush{flex:1}.brush button{flex:1;justify-content:center;padding:0 10px}}
+@media(max-width:600px){.stage{padding:14px}.foot .btn{flex:1}.brush{flex:1}.brush button{flex:1;padding:0 10px}}
 </style>
 </head>
 <body class="game">
 <div class="app">
-  <header>
-    <div class="ttl"><a class="back" href="../">&lsaquo; Oyunlar</a><h1>Renk Hafızası</h1></div>
-    <div class="hud">
-      <div class="st"><small>Seviye</small><b id="lv">1</b></div>
-      <div class="st"><small>Puan</small><b id="sc">0</b></div>
-      <div class="st"><small>Can</small><b class="hearts" id="hp"></b></div>
-      <div class="st"><small>En iyin</small><b id="bs">0</b></div>
-      <button class="ico" id="snd">Ses açık</button>
-    </div>
-  </header>
-  <div class="rule"><p id="rt">Kutuların renklerini ezberle.</p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
+  <header id="hdr"></header>
+  <div class="rule"><p id="rt"></p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
   <div class="stage" id="stage">
     <div class="grid" id="grid"></div>
     <div class="toast" id="toast"></div>
@@ -54,87 +41,78 @@
   </div>
   <div class="foot" id="foot"></div>
 </div>
+<script src="../ayarlar.js"></script>
 <script src="../ortak.js"></script>
 <script>
 {
-const G=Ui.game('renk'),{ri,pick,shuffle}=Ui;
+const G=Ui.game('renk'),{ri,shuffle}=Ui;
 const grid=document.getElementById('grid'),stage=document.getElementById('stage');
+const GREEN=L('YEŞİL','GREEN'),RED=L('KIRMIZI','RED');
 let R=null,brush='g';
 
-function config(L){
-  const n=Math.min(3+L,16);
-  const show=Math.max(2,5-0.2*(L-1));
-  const shuf=L>=5;                 /* 5. seviyeden sonra kutular kapanınca yer değiştirir */
-  const big=L>=8;                  /* 8. seviyeden sonra 3 basamaklı sayılar */
-  return {n,show,shuf,big};
+/* Yumuşak artış: 4 kutu ve 6 sn ile başlar; kutular 7. seviyede karışır, 10'da 3 basamaklı sayılar */
+function config(lv){
+  return {n:Math.min(3+Math.ceil(lv*0.8),16),show:Math.max(2.2,6-0.2*(lv-1)),shuf:lv>=7,big:lv>=10};
 }
 function makeRound(){
   const c=config(G.level),seen=new Set(),tiles=[];
   while(tiles.length<c.n){const v=c.big?ri(100,999):ri(10,99);if(!seen.has(v)){seen.add(v);tiles.push({v,c:'g',p:null})}}
   const reds=ri(Math.max(1,Math.floor(c.n*.3)),Math.ceil(c.n*.7));
   shuffle(tiles).forEach((t,i)=>{t.c=i<reds?'r':'g'});
-  return {...c,tiles:shuffle(tiles)};
+  return Object.assign(c,{tiles:shuffle(tiles)});
 }
 function layout(){
   const n=R?R.tiles.length:12,W=stage.clientWidth-44,H=stage.clientHeight-44;
   let best=null;
-  for(let cols=1;cols<=n;cols++){
-    const rows=Math.ceil(n/cols),s=Math.min(W/(cols+(cols-1)*.14),H/(rows+(rows-1)*.14+.2));
-    if(!best||s>best.s)best={cols,s};
-  }
-  grid.style.setProperty('--cols',best.cols);
-  grid.style.setProperty('--s',Math.max(40,Math.min(110,best.s))+'px');
+  for(let cols=1;cols<=n;cols++){const rows=Math.ceil(n/cols),s=Math.min(W/(cols+(cols-1)*.14),H/(rows+(rows-1)*.14+.2));if(!best||s>best.s)best={cols,s}}
+  grid.style.setProperty('--cols',best.cols);grid.style.setProperty('--s',Math.max(40,Math.min(110,best.s))+'px');
 }
 function render(){
   const ph=G.phase;grid.className='grid '+ph;layout();
-  const showTrue=ph==='memo'||ph==='intro';
-  const check=ph==='checked';
+  const showTrue=ph==='memo'||ph==='intro',check=ph==='checked';
   grid.innerHTML=R.tiles.map((t,i)=>{
     let cls='tile',lab='';
-    if(showTrue)cls+=' '+t.c;
-    else if(t.p)cls+=' '+t.p;
-    if(check){const ok=t.p===t.c;cls+=ok?' v':' x';if(!ok)lab=`<i class="${t.c}">${t.c==='g'?'yeşildi':'kırmızıydı'}</i>`}
-    return `<button class="${cls}" data-i="${i}" aria-label="${t.v}${t.p?(t.p==='g'?' yeşil':' kırmızı'):''}">${t.v}${lab}</button>`;
+    if(showTrue)cls+=' '+t.c;else if(t.p)cls+=' '+t.p;
+    if(check){const ok=t.p===t.c;cls+=ok?' v':' x';if(!ok)lab=`<i class="${t.c}">${t.c==='g'?L('yeşildi','green'):L('kırmızıydı','red')}</i>`}
+    return `<button class="${cls}" data-i="${i}" aria-label="${t.v}${t.p?' '+(t.p==='g'?GREEN:RED):''}">${t.v}${lab}</button>`;
   }).join('');
 }
-function painted(){return R.tiles.filter(t=>t.p).length}
+const painted=()=>R.tiles.filter(t=>t.p).length;
 function recallFoot(){
   const all=painted()===R.tiles.length;
-  G.foot(`<div class="brush"><button class="bg" id="bg" aria-pressed="${brush==='g'}">Yeşil</button><button class="br" id="br" aria-pressed="${brush==='r'}">Kırmızı</button></div><button class="btn" id="check" ${all?'':'disabled'}>Kontrol et (${painted()}/${R.tiles.length})</button>`);
+  G.foot(`<div class="brush"><button class="bg" id="bg" aria-pressed="${brush==='g'}">${L('Yeşil','Green')}</button><button class="br" id="br" aria-pressed="${brush==='r'}">${L('Kırmızı','Red')}</button></div><button class="btn" id="check" ${all?'':'disabled'}>${L('Kontrol et','Check')} (${painted()}/${R.tiles.length})</button>`);
 }
 function ready(){
   G.stop();G.phase='ready';R=makeRound();grid.innerHTML='';
-  G.rule(`<b>${R.tiles.length} kutu</b>: hangisi <span class="chip" style="background:#23893f">YEŞİL</span>, hangisi <span class="chip" style="background:#b82520">KIRMIZI</span>?`);
-  const news=G.level===5?'<p><b>Yeni:</b> renkler kapanınca kutular <b>yer değiştirecek</b>. Sayıya göre hatırla!</p>':G.level===8?'<p><b>Yeni:</b> artık 3 basamaklı sayılar.</p>':'';
-  G.panel(`<div class="card"><h2>Seviye ${G.level}</h2>${news}<p class="big">${R.tiles.length} kutu, ${String(Math.round(R.show*10)/10).replace('.',',')} saniye görünecek.</p><p>Sonra renkler silinecek, sen tekrar boyayacaksın.${R.shuf?' Kutular karışacak.':''}</p><button class="btn" id="go">Hazırım</button></div>`);
+  const q=L(`<b>${R.tiles.length} kutu</b>: hangisi <span class="chip" style="background:#23893f">${GREEN}</span>, hangisi <span class="chip" style="background:#b82520">${RED}</span>?`,`<b>${R.tiles.length} tiles</b>: which are <span class="chip" style="background:#23893f">${GREEN}</span> and which <span class="chip" style="background:#b82520">${RED}</span>?`);
+  G.rule(q);
+  const news={7:L('Yeni: renkler kapanınca kutular <b>yer değiştirecek</b>. Sayıya göre hatırla!','New: tiles <b>shuffle</b> when hidden. Remember by number!'),10:L('Yeni: 3 basamaklı sayılar.','New: 3-digit numbers.')}[G.level];
+  G.levelCard(q,(news?`<p>${news}</p>`:'')+`<p>${L(`<b>${Ui.dec(Math.round(R.show*10)/10)} saniye</b> görünecek, sonra renkleri sen boyayacaksın.`,`Visible for <b>${Math.round(R.show*10)/10} seconds</b>, then you repaint them.`)}</p>`);
   G.foot('');G.hud();
 }
 function memo(){
   G.phase='memo';G.panel('');render();Ui.start();
-  G.foot('<p>Renkleri ezberle!</p><button class="btn" id="skip">Ezberledim</button>');
+  G.foot(`<p>${L('Renkleri ezberle!','Memorise the colours!')}</p><button class="btn" id="skip">${L('Ezberledim','Got it')}</button>`);
   G.countdown(R.show,recall);
 }
 function recall(){
   if(G.phase!=='memo')return;
-  R.left=G.left();G.stop();G.phase='recall';
-  if(R.shuf)shuffle(R.tiles);
+  R.left=G.left();G.stop();G.phase='recall';if(R.shuf)shuffle(R.tiles);
   brush='g';render();recallFoot();
-  G.rule('Renkleri geri boya: önce fırçayı seç, sonra kutuya dokun.');
+  G.rule(L('Renkleri geri boya: fırçayı seç, sonra kutuya dokun.','Repaint: pick a brush, then tap a tile.'));
 }
-function paint(i){
-  const t=R.tiles[i];t.p=t.p===brush?null:brush;Ui.beep(t.p==='r'?440:620,.06);render();recallFoot();
-}
+function paint(i){const t=R.tiles[i];t.p=t.p===brush?null:brush;Ui.beep(t.p==='r'?440:620,.06);render();recallFoot()}
 function check(){
   G.phase='checked';render();
   const right=R.tiles.filter(t=>t.p===t.c).length,n=R.tiles.length;
   G.score+=right*5*G.level;
   if(right===n){
     const bonus=50*G.level+Math.round(R.left/1000*20*G.level);G.score+=bonus;G.hud();
-    G.toast(`Hepsi doğru! +${bonus}`);Ui.win();G.foot(`<p>${n}/${n} doğru. Seviye ${G.level} tamam.</p>`);
+    G.toast(L('Hepsi doğru! +','All correct! +')+bonus);Ui.win();G.foot(`<p>${n}/${n}. ${L('Seviye','Level')} ${G.level} ${L('tamam.','done.')}</p>`);
     G.level++;setTimeout(ready,1500);
   }else{
-    G.lives--;Ui.fail();G.hud();G.toast(`${n-right} kutu yanlış`,true);
-    G.foot(G.lives>0?`<p>${right}/${n} doğru. Yanlışlar kırmızı çerçeveli.</p><button class="btn" id="retry">Tekrar dene</button>`:`<p>${right}/${n} doğru. Canların bitti.</p><button class="btn" id="end">Sonucu gör</button>`);
+    G.lives--;Ui.fail();G.hud();G.toast(L(`${n-right} kutu yanlış`,`${n-right} wrong`),true);
+    G.lostFoot(L(`${right}/${n} doğru. Yanlışlar kırmızı çerçeveli.`,`${right}/${n} correct. Wrong ones are outlined.`));
   }
 }
 grid.addEventListener('click',e=>{const el=e.target.closest('.tile');if(el&&G.phase==='recall')paint(+el.dataset.i)});
@@ -149,8 +127,14 @@ document.addEventListener('click',e=>{
   else if(id==='end')G.over();
 });
 new ResizeObserver(()=>{if(R&&G.phase!=='ready'&&G.phase!=='over')render()}).observe(stage);
-R=makeRound();G.phase='intro';render();
-G.intro(['Ekrana <b>yeşil ve kırmızı kutular</b> içinde sayılar gelir, 5 saniye görünür.','Sonra renkler silinir, sayılar gri kalır.','Fırçayı seç (yeşil/kırmızı) ve her kutuyu <b>doğru renge boya</b>, sonra "Kontrol et".','İleride kutular çoğalır, süre kısalır ve kapanınca <b>yer değiştirirler</b>. 3 canın var.']);
+G.level=5;R=makeRound();G.level=1;G.phase='intro';render();
+G.rule(L('Kutuların renklerini ezberle.','Memorise the tile colours.'));
+G.intro([
+  L('Ekrana <b>yeşil ve kırmızı kutular</b> içinde sayılar gelir, 6 saniye görünür.','Numbers appear in <b>green and red tiles</b> for 6 seconds.'),
+  L('Sonra renkler silinir, sayılar gri kalır.','Then the colours vanish and the tiles turn grey.'),
+  L('Fırçayı seç ve her kutuyu <b>doğru renge boya</b>, sonra "Kontrol et".','Pick a brush, <b>repaint each tile</b>, then press "Check".'),
+  L('Başta 4 kutu. İlerledikçe kutular çoğalır, süre kısalır ve kutular <b>yer değiştirir</b>. 3 canın var.','Starts with 4 tiles. Later: more tiles, less time, and tiles <b>shuffle</b>. You have 3 lives.')
+]);
 }
 </script>
 </body>

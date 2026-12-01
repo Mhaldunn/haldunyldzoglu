@@ -9,15 +9,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ortak.css">
 <style>
-/* VOICE game, focused
-   IDEA a real keyboard (Turkish Q layout) on a desk; some keys light up like a backlit keyboard
-   PICTURE the keyboard filling the stage
-   COLOUR warm dark ground, graphite keyboard, amber key backlight, chalk blue accents
-   TYPE Rubik 800 for key caps and title
-   LAYOUT title + score row, rule strip, keyboard centred in the stage, action bar */
+/* VOICE game; IDEA a backlit keyboard on a desk; PICTURE the keyboard; COLOUR graphite keys, amber backlight;
+   TYPE Rubik 800 key caps; LAYOUT title + score, rule strip, keyboard centred, action bar */
 .stage{background:radial-gradient(ellipse at 50% 30%,#3a2c22,#211812 70%);display:grid;place-items:center;padding:14px;overflow:hidden}
-.kb{--k:min(calc((100cqw - 26px) / 13.6),64px);background:linear-gradient(#2d2d33,#1f1f24);border-radius:18px;padding:12px;box-shadow:0 10px 0 #121215,0 18px 30px rgba(0,0,0,.4),inset 0 1px 0 #44444c;display:flex;flex-direction:column;gap:calc(var(--k) * .14);align-items:center}
 .wrap{width:100%;container-type:inline-size;display:grid;place-items:center}
+.kb{--k:min(calc((100cqw - 26px) / 13.6),64px);background:linear-gradient(#2d2d33,#1f1f24);border-radius:18px;padding:12px;box-shadow:0 10px 0 #121215,0 18px 30px rgba(0,0,0,.4),inset 0 1px 0 #44444c;display:flex;flex-direction:column;gap:calc(var(--k) * .14);align-items:center}
 .row{display:flex;gap:calc(var(--k) * .14)}
 .key{width:var(--k);height:calc(var(--k) * var(--kh,1.12));border:0;border-radius:calc(var(--k) * .16);background:linear-gradient(#3d3d45,#33333a);box-shadow:0 calc(var(--k) * .07) 0 #18181c,inset 0 1px 0 #55555e;color:#8b8b96;font:800 calc(var(--k) * .42) Rubik,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;position:relative;transition:transform .08s,background .15s}
 .key:active{transform:translateY(2px)}
@@ -34,17 +30,8 @@
 </head>
 <body class="game">
 <div class="app">
-  <header>
-    <div class="ttl"><a class="back" href="../">&lsaquo; Oyunlar</a><h1>Klavye Hafızası</h1></div>
-    <div class="hud">
-      <div class="st"><small>Seviye</small><b id="lv">1</b></div>
-      <div class="st"><small>Puan</small><b id="sc">0</b></div>
-      <div class="st"><small>Can</small><b class="hearts" id="hp"></b></div>
-      <div class="st"><small>En iyin</small><b id="bs">0</b></div>
-      <button class="ico" id="snd">Ses açık</button>
-    </div>
-  </header>
-  <div class="rule"><p id="rt">Yanan tuşları ezberle, sonra yerlerine dokun.</p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
+  <header id="hdr"></header>
+  <div class="rule"><p id="rt"></p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
   <div class="stage" id="stage">
     <div class="wrap"><div class="kb" id="kb"></div></div>
     <div class="toast" id="toast"></div>
@@ -52,78 +39,78 @@
   </div>
   <div class="foot" id="foot"></div>
 </div>
+<script src="../ayarlar.js"></script>
 <script src="../ortak.js"></script>
 <script>
 {
-const G=Ui.game('klavye'),{ri,pick,shuffle}=Ui;
-const ROWS=['1234567890','QWERTYUIOPĞÜ','ASDFGHJKLŞİ','ZXCVBNMÖÇ'];
-const KEYS=ROWS.flatMap((r,ri)=>[...r].map(ch=>({ch,row:ri,digit:/\d/.test(ch)})));
+const G=Ui.game('klavye'),{pick,shuffle}=Ui;
+const ROWS=Skor.LANG==='en'?['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM']:['1234567890','QWERTYUIOPĞÜ','ASDFGHJKLŞİ','ZXCVBNMÖÇ'];
+const KEYS=ROWS.flatMap(r=>[...r].map(ch=>({ch,digit:/\d/.test(ch)})));
 const kb=document.getElementById('kb');
 let R=null,step=0;
 
-/* Seviye: yanan tuş sayısı, süre, sıralı mı, tuş yazıları görünür mü */
-function config(L){
-  const count=Math.min(3+Math.floor((L-1)*0.75),12);
-  const seq=L>=5&&L%3!==0;           /* 5. seviyeden sonra çoğu turda yanış sırası önemli */
-  const labels=L<=2;                  /* ilk 2 seviyede kapanınca tuş yazıları görünür kalır */
-  const digits=L>=3;
-  const show=Math.max(1.6,5-0.25*(L-1));
-  const step=Math.max(.45,.9-0.04*(L-5));
-  return {count,seq,labels,digits,show,step};
+/* Yumuşak artış: 3 tuş ve 6 sn ile başlar; yazılar 4. seviyeye kadar görünür, rakamlar 4'te, sıralı yanma 7'de gelir */
+function config(lv){
+  return {
+    count:Math.min(3+Math.floor((lv-1)/2),12),
+    seq:lv>=7&&lv%3!==0,
+    labels:lv<=3,
+    digits:lv>=4,
+    show:Math.max(2,6-0.2*(lv-1)),
+    step:Math.max(.45,1-0.04*(lv-7))
+  };
 }
 function makeRound(){
-  const c=config(G.level);
-  const pool=KEYS.filter(k=>c.digits||!k.digit);
-  const lit=shuffle(pool.slice()).slice(0,c.count);
-  return {...c,lit,found:new Set(),bad:null};
+  const c=config(G.level),pool=KEYS.filter(k=>c.digits||!k.digit);
+  return Object.assign(c,{lit:shuffle(pool.slice()).slice(0,c.count),found:new Set(),bad:null,flash:null});
 }
 function render(){
   const ph=G.phase;kb.className='kb '+ph;
-  const showAll=ph==='memo'&&!R.seq;
-  const reveal=ph==='reveal';
-  kb.innerHTML=ROWS.map((row,ri)=>`<div class="row">${[...row].map(ch=>{
+  const reveal=ph==='reveal'||ph==='won';
+  kb.innerHTML=ROWS.map(row=>`<div class="row">${[...row].map(ch=>{
     const k=R?R.lit.findIndex(x=>x.ch===ch):-1,isLit=k>=0;
-    let cls='key',label=ch,badge='';
-    const labelsOn=ph==='intro'||ph==='ready'||ph==='over'||(R&&R.labels)||reveal||ph==='won';
+    let cls='key',badge='';
+    const labelsOn=ph==='intro'||ph==='ready'||ph==='over'||(R&&R.labels)||reveal;
     if(!labelsOn)cls+=' blank';
-    if(showAll&&isLit)cls+=' lit';
+    if(ph==='memo'&&!R.seq&&isLit)cls+=' lit';
     if(ph==='memo'&&R.seq&&R.flash===ch)cls+=' lit';
     if(R&&R.found.has(ch)){cls=cls.replace(' blank','')+' ok';if(R.seq)badge=`<i>${k+1}</i>`}
-    if((reveal||ph==='won')&&isLit&&!R.found.has(ch)){cls=cls.replace(' blank','')+' ans';if(R.seq)badge=`<i>${k+1}</i>`}
+    if(reveal&&isLit&&!R.found.has(ch)){cls=cls.replace(' blank','')+' ans';if(R.seq)badge=`<i>${k+1}</i>`}
     if(R&&R.bad===ch)cls+=' bad';
-    return `<button class="${cls}" data-k="${ch}" aria-label="${cls.includes('blank')?'Tuş':ch}">${label}${badge}</button>`;
+    return `<button class="${cls}" data-k="${ch}" aria-label="${cls.includes('blank')?L('Tuş','Key'):ch}">${ch}${badge}</button>`;
   }).join('')}</div>`).join('')+'<div class="space"></div>';
 }
 function ruleText(){
   const n=R.lit.length;
-  return R.seq?`<b>${n} tuş</b> sırayla yanacak. Aynı sırayla dokun.`:`<b>${n} tuş</b> yanacak. Hepsinin yerine dokun (sıra önemsiz).`;
+  return R.seq?L(`<b>${n} tuş</b> sırayla yanacak. Aynı sırayla dokun.`,`<b>${n} keys</b> light up one by one. Tap them in the same order.`)
+              :L(`<b>${n} tuş</b> yanacak. Hepsinin yerine dokun (sıra önemsiz).`,`<b>${n} keys</b> light up. Tap all of them (any order).`);
 }
 function ready(){
   G.stop();G.phase='ready';R=makeRound();step=0;render();G.rule(ruleText());
-  const news=G.level===3?'<p><b>Yeni:</b> artık rakamlar da yanabilir ve kapanınca tuş yazıları da kaybolur.</p>':G.level===5?'<p><b>Yeni:</b> tuşlar tek tek yanıyor, aynı sırayla dokunmalısın.</p>':'';
-  G.panel(`<div class="card"><h2>Seviye ${G.level}</h2>${news}<p class="big">${ruleText()}</p><p>${R.labels?'Kapanınca tuş yazıları görünür kalacak.':'Kapanınca <b>tuş yazıları da kaybolacak</b>, yerini hatırlamalısın.'}</p><button class="btn" id="go">Hazırım</button></div>`);
-  G.foot('');G.hud();
+  const news={4:L('Yeni: rakamlar da yanabilir ve kapanınca tuş yazıları kaybolur.','New: digits can light up, and key labels disappear when hidden.'),7:L('Yeni: tuşlar tek tek yanıyor, aynı sırayla dokun.','New: keys light one at a time; tap in the same order.')}[G.level];
+  const info=R.seq?'':`<p>${L(`<b>${Ui.dec(Math.round(R.show*10)/10)} saniye</b> görünecek.`,`Visible for <b>${Math.round(R.show*10)/10} seconds</b>.`)} ${R.labels?L('Kapanınca tuş yazıları görünür kalacak.','Key labels stay visible after.'):L('Kapanınca <b>tuş yazıları da kaybolacak</b>.','Key labels <b>disappear</b> too.')}</p>`;
+  G.levelCard(ruleText(),(news?`<p><b>${news}</b></p>`:'')+info);G.foot('');G.hud();
 }
 function memo(){
   G.phase='memo';G.panel('');Ui.start();
   if(R.seq){
-    let i=0;G.foot('<p>İzle ve sırayı ezberle...</p>');
+    let i=0;G.foot(`<p>${L('İzle ve sırayı ezberle...','Watch and remember the order...')}</p>`);
     const next=()=>{
       if(G.phase!=='memo')return;
       if(i>=R.lit.length){R.flash=null;render();setTimeout(recall,250);return}
       R.flash=R.lit[i].ch;render();Ui.beep(520+i*40,.08);i++;
-      setTimeout(()=>{R.flash=null;render();setTimeout(next,120)},R.step*1000);
+      setTimeout(()=>{R.flash=null;render();setTimeout(next,140)},R.step*1000);
     };
     render();setTimeout(next,400);
   }else{
-    render();G.foot('<p>Ezberle!</p><button class="btn" id="skip">Ezberledim</button>');
+    render();G.foot(`<p>${L('Ezberle!','Memorise!')}</p><button class="btn" id="skip">${L('Ezberledim','Got it')}</button>`);
     G.countdown(R.show,recall);
   }
 }
 function recall(){
   if(G.phase!=='memo')return;
-  const left=R.seq?0:G.left();R.left=left;G.stop();G.phase='recall';render();
-  G.foot(`<p>Yerlerine dokun: <span id="prog">0 / ${R.lit.length}</span></p>`);
+  R.left=R.seq?0:G.left();G.stop();G.phase='recall';render();
+  G.foot(`<p>${L('Yerlerine dokun','Tap the keys')}: <span id="prog">0 / ${R.lit.length}</span></p>`);
 }
 function tap(ch){
   if(R.found.has(ch))return;
@@ -136,19 +123,15 @@ function tap(ch){
 }
 function win(){
   const bonus=50*G.level+Math.round(R.left/1000*20*G.level);
-  G.score+=bonus;G.phase='won';render();G.hud();G.toast(`Doğru! +${bonus}`);Ui.win();
-  G.foot(`<p>Seviye ${G.level} tamam.</p>`);G.level++;setTimeout(ready,1300);
+  G.score+=bonus;G.phase='won';render();G.hud();G.toast(L('Doğru! +','Correct! +')+bonus);Ui.win();
+  G.foot(`<p>${L('Seviye','Level')} ${G.level} ${L('tamam.','done.')}</p>`);G.level++;setTimeout(ready,1300);
 }
 function lose(){
   G.lives--;G.phase='reveal';render();Ui.fail();G.hud();
-  G.foot(G.lives>0?`<p>Yanlış tuş. Doğrusu sarı çerçeveli.</p><button class="btn" id="retry">Tekrar dene</button>`:`<p>Canların bitti.</p><button class="btn" id="end">Sonucu gör</button>`);
+  G.lostFoot(L('Yanlış tuş. Doğrusu sarı çerçeveli.','Wrong key. The right ones are outlined.'));
 }
-kb.addEventListener('pointerdown',e=>{
-  const el=e.target.closest('.key');if(!el||G.phase!=='recall')return;e.preventDefault();tap(el.dataset.k);
-});
-kb.addEventListener('keydown',e=>{
-  if((e.key==='Enter'||e.key===' ')&&G.phase==='recall'){const el=e.target.closest('.key');if(el){e.preventDefault();tap(el.dataset.k)}}
-});
+kb.addEventListener('pointerdown',e=>{const el=e.target.closest('.key');if(!el||G.phase!=='recall')return;e.preventDefault();tap(el.dataset.k)});
+kb.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&G.phase==='recall'){const el=e.target.closest('.key');if(el){e.preventDefault();tap(el.dataset.k)}}});
 document.addEventListener('click',e=>{
   const id=e.target.id;
   if(id==='start'||id==='again'){G.reset();ready()}
@@ -157,10 +140,15 @@ document.addEventListener('click',e=>{
   else if(id==='retry')ready();
   else if(id==='end')G.over();
 });
-/* Açılış: örnek yanan tuşlarla klavye */
 R={lit:shuffle(KEYS.slice()).slice(0,6),found:new Set(),labels:true,seq:false};
 G.phase='memo';render();
-G.intro(['Klavyede bazı <b>harf ve rakamlar yanar</b>, birkaç saniye açık kalır.','Sonra söner. Yanan tuşların <b>yerlerine dokun</b>.','Seviye ilerledikçe tuş sayısı artar, süre kısalır, tuş yazıları kaybolur ve tuşlar <b>sırayla</b> yanmaya başlar.','3 canın var. Yanlış tuşa dokunursan bir can gider.']);
+G.rule(L('Yanan tuşları ezberle, sonra yerlerine dokun.','Memorise the lit keys, then tap where they were.'));
+G.intro([
+  L('Klavyede bazı <b>harf ve rakamlar yanar</b>, birkaç saniye açık kalır.','Some <b>keys light up</b> for a few seconds.'),
+  L('Sonra söner. Yanan tuşların <b>yerlerine dokun</b>.','Then they go dark. <b>Tap the keys</b> that were lit.'),
+  L('Başta 3 tuş ve 6 saniye. İlerledikçe tuş artar, süre kısalır, yazılar kaybolur ve tuşlar <b>sırayla</b> yanar.','Starts with 3 keys and 6 seconds. Later: more keys, less time, hidden labels and keys lit <b>in sequence</b>.'),
+  L('3 canın var. Yanlış tuşa dokunursan bir can gider.','You have 3 lives. A wrong key costs one.')
+]);
 }
 </script>
 </body>
