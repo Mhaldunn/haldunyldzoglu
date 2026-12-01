@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sayı Hafızası</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, lively but focused
+   IDEA a billiard table: numbered balls scattered on felt, turned to black 8-balls when hidden
+   PICTURE the felt table itself, filling the screen, with the balls on it
+   COLOUR warm dark hall ground, green felt, cream ink, chalk blue for the timer, ball colours red/blue/yellow/purple/orange
+   TYPE Rubik 800 for numbers and title, Rubik 500 for text
+   LAYOUT one screen: title + score row, rule strip, table taking the rest, action bar under it; same order on a phone */
+:root{color-scheme:dark;--bg:#1b1512;--ink:#f6eedb;--mut:#bfb29a;--felt:#167048;--felt2:#0d4f32;--wood:#6b3d22;--chalk:#7db7ff;--ok:#3ddc84;--bad:#ff4d4d;--panel:#241c17}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.app{height:100%;max-width:1100px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:max(12px,env(safe-area-inset-bottom,0px));padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+h1{margin:0;font-weight:800;font-size:clamp(24px,4vw,34px);line-height:1.05;letter-spacing:-.02em}
+.hud{display:flex;gap:6px;flex-wrap:wrap}
+.st{background:var(--panel);border-radius:12px;padding:4px 12px;display:flex;flex-direction:column;align-items:center;min-width:64px}
+.st small{font-size:13px;color:var(--mut)}
+.st b{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hearts{color:var(--bad);letter-spacing:2px}
+.hearts .off{color:#4a3c33}
+.ico{background:var(--panel);border:0;color:var(--ink);border-radius:12px;min-width:44px;font:inherit;font-size:13px;cursor:pointer}
+.rule{background:var(--panel);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:12px;min-height:52px;position:relative;overflow:hidden}
+.rule p{margin:0;font-size:clamp(15px,2.2vw,18px);font-weight:700;flex:1}
+.rule .sec{font-weight:800;color:var(--chalk);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{position:absolute;left:0;bottom:0;height:4px;background:var(--chalk);width:0}
+.chip{display:inline-block;padding:1px 10px;border-radius:999px;color:#fff;font-weight:800}
+.chip.yellow{color:#2a1d00}
+.table{position:relative;border-radius:30px;background:linear-gradient(160deg,#8a5230,var(--wood) 40%,#4a2914);box-shadow:inset 0 2px 0 #a8683f,inset 0 -3px 0 #3a1f0f;padding:16px}
+.felt{position:absolute;inset:16px;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,#1d8a58,var(--felt) 45%,var(--felt2));box-shadow:inset 0 0 0 3px #0b3f28,inset 0 6px 18px rgba(0,0,0,.35);overflow:hidden}
+.pk{position:absolute;width:30px;height:30px;border-radius:50%;background:#0b0907;box-shadow:inset 0 3px 4px rgba(255,255,255,.08);transform:translate(-50%,-50%);z-index:1}
+#balls{position:absolute;inset:26px 26px;z-index:2}
+.ball{position:absolute;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;border:0;padding:0;cursor:pointer;touch-action:manipulation;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,color-mix(in srgb,var(--c) 45%,#fff) 0,var(--c) 38%,color-mix(in srgb,var(--c) 62%,#000) 100%);box-shadow:5px 7px 0 rgba(0,0,0,.28);transition:transform .12s;font-family:inherit}
+.ball span{display:grid;place-items:center;min-width:48%;height:44%;padding:0 .28em;border-radius:999px;background:#fffaf0;color:#17120f;font-weight:800;font-size:calc(var(--d) * var(--fs));letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ball.iv span{box-shadow:0 0 0 1.5px #d7c9a6}
+.ball.hid span{min-width:40%;height:40%;background:#f3efe6;color:#9d968a;font-size:calc(var(--d) * .2)}
+.ball.hid span::after{content:"?"}
+.recall .ball.hid:hover{transform:translate(-50%,-50%) scale(1.06)}
+.ball:active{transform:translate(-50%,-50%) scale(.94)}
+.ball i{position:absolute;right:-4px;top:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--ok);color:#06210f;font:800 13px/24px Rubik,sans-serif;text-align:center;font-style:normal;padding:0 5px}
+.ball.ok{outline:3px solid var(--ok);outline-offset:2px}
+.ball.ans i{background:#f6eedb}
+.ball.bad{outline:3px solid var(--bad);outline-offset:2px;animation:shake .35s}
+.ball.off{opacity:.45}
+@keyframes shake{25%{margin-left:-6px}50%{margin-left:6px}75%{margin-left:-3px}}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.4);opacity:0}}
+.memo .ball{animation:pop .22s ease-out backwards}
+.panel{position:absolute;inset:0;display:grid;place-items:center;z-index:5;padding:20px;background:rgba(10,30,20,.55);border-radius:30px}
+.card{background:var(--panel);border-radius:20px;padding:20px 22px;max-width:420px;width:100%;box-shadow:0 0 0 1px #3a2e26}
+.card h2{margin:0 0 6px;font-size:clamp(24px,4vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.card p{margin:0 0 10px;color:var(--mut)}
+.card p b{color:var(--ink)}
+.card ol{margin:0 0 14px;padding-left:20px;color:var(--mut)}
+.card ol li{margin-bottom:4px}
+.card .big{font-size:18px;color:var(--ink);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.stats div{background:var(--bg);border-radius:12px;padding:8px;text-align:center}
+.stats small{display:block;color:var(--mut);font-size:13px}
+.stats b{font-size:22px;font-weight:800}
+.btn{appearance:none;border:0;border-radius:14px;background:var(--chalk);color:#071b33;font:800 17px Rubik,sans-serif;padding:12px 22px;min-height:48px;cursor:pointer;width:100%}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,.ball:focus-visible,.ico:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
+.foot p{margin:0;font-weight:700}
+.foot .btn{width:auto;flex:none}
+.toast{position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:6;background:var(--ok);color:#06210f;font-weight:800;font-size:20px;padding:8px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,top .2s;white-space:nowrap}
+.toast.on{opacity:1;top:32px}
+@media(max-width:600px){.st{min-width:54px;padding:3px 8px}.st b{font-size:16px}.table{padding:10px;border-radius:22px}.felt{inset:10px}#balls{inset:20px 14px}.pk{width:22px;height:22px}.panel{border-radius:22px;padding:12px}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){.ball,.memo .ball,.ball.bad{animation:none;transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Sayı Hafızası</h1>
+    <div class="hud">
+      <div class="st"><small>Seviye</small><b id="lv">1</b></div>
+      <div class="st"><small>Puan</small><b id="sc">0</b></div>
+      <div class="st"><small>Can</small><b class="hearts" id="hp"></b></div>
+      <div class="st"><small>En iyi</small><b id="bs">0</b></div>
+      <button class="ico" id="snd" aria-pressed="true" title="Sesi aç/kapat">Ses açık</button>
+    </div>
+  </header>
+  <div class="rule"><p id="rt">Sayıları ezberle, sonra sırayla yerlerine dokun.</p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
+  <div class="table" id="table">
+    <div class="felt" id="felt">
+      <div class="pk" style="left:0;top:0"></div><div class="pk" style="left:50%;top:0"></div><div class="pk" style="left:100%;top:0"></div>
+      <div class="pk" style="left:0;top:100%"></div><div class="pk" style="left:50%;top:100%"></div><div class="pk" style="left:100%;top:100%"></div>
+      <div id="balls"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+{
+const COLORS=[{k:'red',n:'KIRMIZI',c:'#d8302b'},{k:'blue',n:'MAVİ',c:'#2563d9'},{k:'yellow',n:'SARI',c:'#f3b50a'},{k:'purple',n:'MOR',c:'#8044c9'},{k:'orange',n:'TURUNCU',c:'#f2711c'}];
+const IVORY='#efe4c8',BLACK='#1d1b1f';
+const $=s=>document.querySelector(s);
+const ballsEl=$('#balls'),felt=$('#felt'),panel=$('#panel'),foot=$('#foot'),rt=$('#rt'),bar=$('#bar'),sec=$('#sec'),toastEl=$('#toast');
+const S={level:1,score:0,lives:3,best:0,phase:'intro',round:null,step:0,muted:false,timer:0};
+try{S.best=+localStorage.getItem('sayi-hafiza-best')||0;S.muted=localStorage.getItem('sayi-hafiza-mute')==='1'}catch(e){}
+
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=v=>(v<0?'−':'')+String(Math.abs(v)).replace('.',',');
+const colorOf=k=>COLORS.find(c=>c.k===k);
+
+/* Seviye ayarları: sayı adedi, gösterim süresi, kural, sayı türü */
+function config(L){
+  const targets=Math.min(4+Math.floor(L/2),9);
+  let rule;
+  if(L<=2)rule='asc';else if(L===3)rule='desc';else if(L===4)rule='asc';else if(L===5)rule='colorAsc';
+  else{const pool=['asc','desc','colorAsc','colorAsc','colorDesc','colorDesc'];if(L>=10)pool.push('notAsc','notDesc');rule=pick(pool)}
+  const byColor=rule.startsWith('color')||rule.startsWith('not');
+  const distract=byColor?Math.min(2+Math.floor((L-5)/3),6):0;
+  const ncol=L<9?3:L<12?4:5;
+  const show=Math.round((Math.max(1.8,5-0.25*(L-1))+(byColor?0.6:0))*10)/10;
+  return {targets,distract,colored:L>=5,rule,byColor,ncol,show,desc:/desc/i.test(rule)};
+}
+function genValue(L){
+  if(L<=1)return ri(1,20);
+  if(L<=2)return ri(1,99);
+  if(L<=4)return ri(10,999);
+  if(L<=6)return ri(-99,99);
+  if(L<=9)return ri(-999,999);
+  return Math.round(rnd(-99.9,99.9)*10)/10;
+}
+function genValues(n,L){
+  const seen=new Set(),out=[];
+  /* 13+: birbirine çok yakın ondalıklı sayılar */
+  const base=ri(-50,50),spread=Math.max(4,n*1.3);
+  while(out.length<n){
+    const v=L>=13?Math.round((base+rnd(-spread,spread))*10)/10:genValue(L);
+    if(!seen.has(v)){seen.add(v);out.push(v)}
+  }
+  return out;
+}
+function makeRound(){
+  const c=config(S.level),total=c.targets+c.distract,vals=genValues(total,S.level);
+  const cols=COLORS.slice(0,c.ncol),tc=pick(cols),others=cols.filter(x=>x!==tc);
+  const balls=vals.map((v,i)=>{
+    const target=i<c.targets;let color=null;
+    if(c.colored){
+      if(c.byColor){const isTc=c.rule.startsWith('color')?target:!target;color=isTc?tc.k:pick(others).k}
+      else color=pick(cols).k;
+    }
+    return {v,color,target,done:false,bad:false};
+  });
+  const order=balls.filter(b=>b.target).sort((a,b)=>c.desc?b.v-a.v:a.v-b.v);
+  order.forEach((b,i)=>b.ord=i);
+  shuffle(balls);
+  const r={...c,tc,balls,order};
+  place(r);
+  return r;
+}
+/* Topları ızgara hücrelerine rastgele yerleştir: üst üste binmez */
+function place(r){
+  const W=ballsEl.clientWidth||600,H=ballsEl.clientHeight||400,n=r.balls.length;
+  let D=Math.min(100,Math.max(46,Math.sqrt(W*H/(n*3.2)))),cols,rows;
+  for(;;){cols=Math.max(1,Math.floor(W/(D*1.12)));rows=Math.max(1,Math.floor(H/(D*1.12)));if(cols*rows>=n||D<=34)break;D-=2}
+  const cells=shuffle([...Array(cols*rows).keys()]).slice(0,n),cw=W/cols,ch=H/rows;
+  r.balls.forEach((b,i)=>{
+    const cx=cells[i]%cols,cy=Math.floor(cells[i]/cols);
+    b.x=(cx*cw+D/2+(cw-D)*Math.random())/W;
+    b.y=(cy*ch+D/2+(ch-D)*Math.random())/H;
+  });
+  r.D=D;r.W=W;r.H=H;
+}
+function render(){
+  const r=S.round,ph=S.phase;
+  ballsEl.className=ph;
+  if(!r||ph==='ready'||ph==='over'){ballsEl.innerHTML='';return}
+  const W=ballsEl.clientWidth,H=ballsEl.clientHeight;
+  ballsEl.style.setProperty('--d',(r.D*Math.min(1.25,W/r.W,H/r.H)).toFixed(1)+'px');
+  ballsEl.innerHTML=r.balls.map((b,i)=>{
+    const reveal=ph==='reveal'||ph==='won';
+    const shown=ph==='memo'||ph==='intro'||b.done||reveal;
+    const col=b.color?colorOf(b.color).c:IVORY;
+    const t=fmt(b.v),fs=Math.min(.34,.74/(Math.max(2,t.length)*.6));
+    const cls=['ball',shown?'':'hid',!b.color&&shown?'iv':'',b.done?'ok':'',b.bad?'bad':'',reveal&&b.target&&!b.done?'ans':'',reveal&&!b.target?'off':''].join(' ');
+    const badge=b.target&&(b.done||reveal)?`<i>${b.ord+1}</i>`:'';
+    return `<button class="${cls}" data-i="${i}" style="left:${(b.x*100).toFixed(2)}%;top:${(b.y*100).toFixed(2)}%;--c:${shown?col:BLACK};--fs:${fs.toFixed(3)}" aria-label="${shown?t:'Gizli top'}"><span>${shown?t:''}</span>${badge}</button>`;
+  }).join('');
+}
+function ruleHTML(r){
+  const dir=r.desc?'büyükten küçüğe':'küçükten büyüğe';
+  if(!r.byColor)return `Tüm sayılara <b>${dir}</b> sırayla dokun`;
+  const chip=`<span class="chip ${r.tc.k}" style="background:${r.tc.c}">${r.tc.n}</span>`;
+  return r.rule.startsWith('color')?`Sadece ${chip} toplara, ${dir}`:`${chip} OLMAYAN toplara, ${dir}`;
+}
+function hud(){
+  $('#lv').textContent=S.level;$('#sc').textContent=S.score.toLocaleString('tr-TR');$('#bs').textContent=S.best.toLocaleString('tr-TR');
+  $('#hp').innerHTML=[0,1,2].map(i=>`<span class="${i<S.lives?'':'off'}">♥</span>`).join('');
+  const s=$('#snd');s.textContent=S.muted?'Ses kapalı':'Ses açık';s.setAttribute('aria-pressed',String(!S.muted));
+}
+let ac;
+function beep(f,d=.09,type='sine'){
+  if(S.muted)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
+}
+function toast(t){toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastEl._t);toastEl._t=setTimeout(()=>toastEl.classList.remove('on'),1000)}
+function setPanel(html){panel.hidden=!html;panel.innerHTML=html||''}
+function setFoot(html){foot.innerHTML=html||''}
+function saveBest(){if(S.score>S.best){S.best=S.score;try{localStorage.setItem('sayi-hafiza-best',String(S.best))}catch(e){}}}
+
+/* --- Akış --- */
+function intro(){
+  S.phase='intro';S.level=6;S.round=makeRound();S.level=1;
+  S.round.order.slice(0,3).forEach(b=>{b.done=true});
+  S.phase='recall';render();S.phase='intro';
+  rt.innerHTML='Sayıları ezberle, kapanınca yerlerine <b>sırayla</b> dokun.';sec.textContent='';bar.style.width='0';
+  setPanel(`<div class="card"><h2>Nasıl oynanır?</h2><ol><li>Masaya numaralı toplar gelir, <b>5 saniye</b> açık kalır.</li><li>Sonra hepsi siyaha döner. Yerlerine kurala göre sırayla dokun.</li><li>Her seviyede top artar, süre kısalır. İleride renkler ve yeni kurallar gelir: "sadece kırmızılar", "büyükten küçüğe"...</li><li>3 canın var. Yanlış topa dokunursan bir can gider.</li></ol><button class="btn" id="go">Oyuna başla</button></div>`);
+  setFoot('');hud();
+}
+function newGame(){S.level=1;S.score=0;S.lives=3;ready()}
+function ready(){
+  clearInterval(S.timer);S.phase='ready';S.step=0;S.round=makeRound();render();
+  const r=S.round;rt.innerHTML=ruleHTML(r);sec.textContent='';bar.style.transition='none';bar.style.width='0';
+  const news=S.level===3?'<p><b>Yeni:</b> bu sefer büyükten küçüğe!</p>':S.level===5?'<p><b>Yeni:</b> renkli toplar geldi. Sadece kuraldaki renge dokun.</p>':S.level===10?'<p><b>Yeni:</b> ondalıklı sayılar ve "OLMAYAN" kuralı.</p>':S.level===13?'<p><b>Yeni:</b> sayılar birbirine çok yakın. Dikkat!</p>':'';
+  setPanel(`<div class="card"><h2>Seviye ${S.level}</h2>${news}<p class="big">${ruleHTML(r)}</p><p>${r.balls.length} top, <b>${String(r.show).replace('.',',')} saniye</b> görünecek.</p><button class="btn" id="go">Hazırım</button></div>`);
+  setFoot('');hud();
+}
+function memo(){
+  S.phase='memo';setPanel('');render();beep(660,.12,'triangle');
+  const r=S.round,t0=performance.now(),ms=r.show*1000;
+  setFoot(`<p>Ezberle!</p><button class="btn" id="skip">Ezberledim</button>`);
+  bar.style.transition='none';bar.style.width='100%';
+  clearInterval(S.timer);
+  S.timer=setInterval(()=>{
+    const left=Math.max(0,ms-(performance.now()-t0));
+    bar.style.width=(left/ms*100)+'%';sec.textContent=(left/1000).toFixed(1).replace('.',',')+' sn';
+    if(left<=0)recall(0);
+  },50);
+  S.t0=t0;
+}
+function recall(left){
+  clearInterval(S.timer);S.phase='recall';S.left=left;bar.style.width='0';sec.textContent='';
+  render();setFoot(`<p>Sırayla dokun: <span id="prog">0 / ${S.round.order.length}</span></p>`);
+}
+function tap(b){
+  const r=S.round;if(b.done)return;
+  if(b===r.order[S.step]){
+    b.done=true;S.step++;S.score+=10*S.level;beep(480+S.step*70);
+    if(S.step===r.order.length)return win();
+    render();hud();const p=$('#prog');if(p)p.textContent=`${S.step} / ${r.order.length}`;
+  }else{b.bad=true;lose()}
+}
+function win(){
+  const r=S.round,bonus=50*S.level+Math.round(S.left/1000*20*S.level);
+  S.score+=bonus;saveBest();S.phase='won';render();hud();
+  toast(`Doğru! +${bonus}`);beep(880,.2,'triangle');
+  setFoot(`<p>Seviye ${S.level} tamam.</p>`);
+  S.level++;setTimeout(ready,1300);
+}
+function lose(){
+  S.lives--;S.phase='reveal';render();beep(150,.35,'sawtooth');saveBest();hud();
+  if(S.lives>0){
+    setFoot(`<p>Yanlış top. Doğru sıra numaralarda.</p><button class="btn" id="retry">Tekrar dene</button>`);
+  }else{
+    setFoot(`<p>Canların bitti.</p><button class="btn" id="end">Sonucu gör</button>`);
+  }
+}
+function over(){
+  S.phase='over';render();saveBest();hud();
+  setPanel(`<div class="card"><h2>Oyun bitti</h2><p>Ulaştığın seviye ve puanın:</p><div class="stats"><div><small>Seviye</small><b>${S.level}</b></div><div><small>Puan</small><b>${S.score.toLocaleString('tr-TR')}</b></div><div><small>En iyi</small><b>${S.best.toLocaleString('tr-TR')}</b></div></div><button class="btn" id="again">Yeniden oyna</button></div>`);
+  setFoot('');
+}
+
+/* --- Olaylar --- */
+ballsEl.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.ball');if(!el||S.phase!=='recall')return;
+  e.preventDefault();tap(S.round.balls[+el.dataset.i]);
+});
+ballsEl.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&S.phase==='recall'){const el=e.target.closest('.ball');if(el){e.preventDefault();tap(S.round.balls[+el.dataset.i])}}
+});
+document.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='go')S.phase==='intro'?newGame():memo();
+  else if(id==='skip'&&S.phase==='memo')recall(Math.max(0,S.round.show*1000-(performance.now()-S.t0)));
+  else if(id==='retry')ready();
+  else if(id==='end')over();
+  else if(id==='again')newGame();
+  else if(id==='snd'){S.muted=!S.muted;try{localStorage.setItem('sayi-hafiza-mute',S.muted?'1':'0')}catch(err){}hud()}
+});
+new ResizeObserver(()=>render()).observe(felt);
+
+window.claude?.hot?.snapshot?.(()=>({best:S.best}));
+const boot=d=>{if(d&&d.best>S.best)S.best=d.best;intro()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
