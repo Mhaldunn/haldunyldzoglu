@@ -9,20 +9,20 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ortak.css">
 <style>
-/* VOICE game, tense; IDEA a starting light: red means wait, green means go; PICTURE the whole stage is the light pad;
-   COLOUR deep red wait, signal green go, amber decoy; TYPE Rubik 800 huge; LAYOUT pad fills the stage, times listed below */
+/* VOICE game, tense; IDEA a starting light that becomes a moving target; PICTURE the whole stage is the light pad;
+   COLOUR deep red wait, signal green go, amber decoy, coloured targets later; TYPE Rubik 800 huge;
+   LAYOUT pad fills the stage, times listed below */
 .stage{overflow:hidden}
-.pad{position:absolute;inset:0;border-radius:24px;display:grid;place-items:center;text-align:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:#2a1f1a;transition:background .08s}
+.pad{position:absolute;inset:0;border-radius:24px;display:grid;place-items:center;text-align:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:#2a1f1a;transition:background .08s;overflow:hidden}
 .pad h2{margin:0;font:800 clamp(40px,9vw,96px)/1 Rubik,sans-serif;letter-spacing:-.02em;color:#fff}
-.pad p{margin:10px 0 0;color:rgba(255,255,255,.8);font-weight:700;font-size:18px}
+.pad p{margin:10px 0 0;color:rgba(255,255,255,.8);font-weight:700;font-size:18px;padding:0 16px}
 .pad.wait{background:radial-gradient(circle at 50% 45%,#b3261e,#6d1410)}
 .pad.go{background:radial-gradient(circle at 50% 45%,#3ee07f,#169947)}
 .pad.fake{background:radial-gradient(circle at 50% 45%,#ffcd3c,#d99a00)}
 .pad.fake h2,.pad.fake p{color:#2a1d00}
 .pad.dark{background:#15181c}
 .pad.res{background:#22303f}
-.dot{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 35% 30%,#8dffb8,#1fbf5a 60%,#11823b);box-shadow:0 0 30px rgba(62,224,127,.6);transform:translate(-50%,-50%)}
-.dot.fakeDot{background:radial-gradient(circle at 35% 30%,#ffe082,#f2b705 60%,#a67c00);box-shadow:0 0 30px rgba(242,183,5,.6)}
+.dot{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--col) 45%,#fff),var(--col) 60%,color-mix(in srgb,var(--col) 60%,#000));box-shadow:0 0 28px color-mix(in srgb,var(--col) 60%,transparent);transform:translate(-50%,-50%);border:0;padding:0;cursor:pointer;touch-action:manipulation;will-change:left,top}
 .times{display:flex;gap:6px;flex-wrap:wrap}
 .times span{background:var(--panel);border-radius:10px;padding:4px 10px;font-weight:800;font-variant-numeric:tabular-nums}
 .times span.slow{color:var(--bad)}
@@ -34,7 +34,7 @@
   <header id="hdr"></header>
   <div class="rule"><p id="rt"></p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
   <div class="stage" id="stage">
-    <div class="pad dark" id="pad"><div><h2 id="big"></h2><p id="small"></p></div></div>
+    <div class="pad dark" id="pad"><div id="txt"><h2 id="big"></h2><p id="small"></p></div></div>
     <div class="toast" id="toast"></div>
     <div class="panel" id="panel"></div>
   </div>
@@ -44,57 +44,105 @@
 <script src="../ortak.js"></script>
 <script>
 {
-const G=Ui.game('refleks'),{rnd,ri}=Ui;
+const G=Ui.game('refleks'),{rnd,pick,shuffle}=Ui;
 const pad=document.getElementById('pad'),big=document.getElementById('big'),small=document.getElementById('small');
 const TRIES=5;
-let R=null,tm=0,goAt=0,allMs=[];
+const COLS=[{k:'g',n:L('YEŞİL','GREEN'),c:'#2fd36f'},{k:'r',n:L('KIRMIZI','RED'),c:'#ef4a3f'},{k:'b',n:L('MAVİ','BLUE'),c:'#4d8bf5'},{k:'y',n:L('SARI','YELLOW'),c:'#f4c419'},{k:'p',n:L('MOR','PURPLE'),c:'#a46cec'},{k:'o',n:L('TURUNCU','ORANGE'),c:'#f68630'}];
+let R=null,tm=0,raf=0,goAt=0,allMs=[],dots=[];
 
-/* Yumuşak artış: 650 ms sınırla başlar, her seviyede 30 ms azalır (en az 260);
-   4. seviyede sarı tuzak ışıklar, 7. seviyede ekranın rastgele yerinde çıkan hedef gelir */
-function config(lv){return {limit:Math.max(260,650-30*(lv-1)),fake:lv>=4?Math.min(.35,.15+.03*(lv-4)):0,target:lv>=7,size:Math.max(56,120-6*(lv-7))}}
-function setPad(cls,h,p){pad.className='pad '+cls;big.textContent=h||'';small.textContent=p||'';pad.querySelectorAll('.dot').forEach(d=>d.remove())}
+/* Zorluk yavaş artar:
+   1-3: tüm ekran yeşile döner (3'te sarı tuzak ışıklar başlar)
+   4-6: ekranın bir yerinde yeşil hedef çıkar, her seviyede küçülür
+   7-9: hedef sağa sola hareket eder, giderek hızlanır ve küçülür
+   10+: farklı renkte hedefler de çıkar; sadece istenen renge dokun, renk her turda değişebilir */
+function config(lv){
+  const mode=lv<=3?'full':lv<=6?'spot':lv<=9?'move':'color';
+  const limit=mode==='full'?Math.max(420,650-30*(lv-1))
+    :mode==='spot'?Math.max(520,820-30*(lv-4))
+    :mode==='move'?Math.max(560,880-35*(lv-7))
+    :Math.max(600,980-30*(lv-10));
+  const size=mode==='full'?0:Math.max(34,120-9*(lv-4));
+  const speed=mode==='move'?0.6+0.25*(lv-7):mode==='color'?Math.min(2.2,1.2+0.12*(lv-10)):0;
+  const amp=mode==='move'||mode==='color'?Math.min(.38,.18+.05*(lv-7)):0;
+  const extra=mode==='color'?Math.min(4,1+Math.floor((lv-10)/2)):0;
+  const fake=lv===3?.2:mode==='full'?0:mode==='spot'?.15:0;
+  return {mode,limit,size,speed,amp,extra,fake,lv};
+}
+function setPad(cls,h,p){pad.className='pad '+cls;big.textContent=h||'';small.textContent=p||'';clearDots()}
+function clearDots(){cancelAnimationFrame(raf);dots.forEach(d=>d.el.remove());dots=[]}
 function timesFoot(){
   const s=R.ms.map(m=>`<span class="${m<=R.limit?'good':'slow'}">${m} ms</span>`).join('');
   const avg=R.ms.length?Math.round(R.ms.reduce((a,b)=>a+b,0)/R.ms.length):0;
   G.foot(`<div class="times">${s||`<span>${L('Henüz yok','None yet')}</span>`}</div><p>${L('Ortalama','Average')}: ${avg?avg+' ms':'-'} / ${L('hedef','target')} ${R.limit} ms</p>`);
 }
+const chip=c=>`<span class="chip" style="background:${c.c};${c.k==='y'?'color:#2a1d00':''}">${c.n}</span>`;
+function ruleText(){
+  const base=L(`${TRIES} deneme, ortalaman <b>${R.limit} ms</b> altında olmalı.`,`${TRIES} tries, average under <b>${R.limit} ms</b>.`);
+  return R.mode==='color'?L(`Sadece ${chip(R.tc)} hedefe dokun. `,`Tap only the ${chip(R.tc)} target. `)+base:base;
+}
 function ready(){
-  clearTimeout(tm);G.stop();G.phase='ready';R=Object.assign(config(G.level),{ms:[]});setPad('dark');
-  const q=L(`${TRIES} deneme, ortalaman <b>${R.limit} ms</b> altında olmalı.`,`${TRIES} tries, your average must be under <b>${R.limit} ms</b>.`);G.rule(q);
-  const news={4:L('Yeni: bazen <b>SARI</b> yanar. Sarıya dokunma!','New: sometimes it flashes <b>YELLOW</b>. Don\'t tap yellow!'),7:L('Yeni: yeşil hedef ekranın <b>rastgele bir yerinde</b> çıkar. Hedefe dokun.','New: the green target appears <b>anywhere</b> on screen. Tap the target.')}[G.level];
-  G.levelCard(q,news?`<p>${news}</p>`:'',L('Başla','Start'));G.foot('');G.hud();
+  clearTimeout(tm);G.stop();G.phase='ready';R=Object.assign(config(G.level),{ms:[]});
+  R.tc=R.mode==='color'&&G.level>=12?pick(COLS):COLS[0];
+  setPad('dark');G.rule(ruleText());
+  const news={
+    3:L('Yeni: bazen <b>SARI</b> yanar. Sarıya dokunma!','New: sometimes it flashes <b>YELLOW</b>. Don\'t tap yellow!'),
+    4:L('Yeni: artık ekranın bir yerinde <b>yeşil bir hedef</b> çıkacak. Hedefe dokun. Her seviyede biraz küçülecek.','New: a <b>green target</b> appears somewhere on screen. Tap it. It gets smaller each level.'),
+    7:L('Yeni: hedef <b>sağa sola hareket ediyor</b>!','New: the target <b>moves left and right</b>!'),
+    10:L('Yeni: <b>farklı renkte hedefler</b> de çıkıyor. Sadece istenen renge dokun!','New: <b>other coloured targets</b> appear. Tap only the right colour!'),
+    12:L('Yeni: istenen renk her seviyede değişebilir. Kurala dikkat!','New: the colour to tap can change each level. Read the rule!')
+  }[G.level];
+  G.levelCard(ruleText(),news?`<p>${news}</p>`:'',L('Başla','Start'));G.foot('');G.hud();
 }
 function arm(){
   clearTimeout(tm);G.phase='wait';
-  setPad(R.target?'dark':'wait',R.target?'':L('Bekle...','Wait...'),R.target?L('Yeşil hedef çıkınca dokun','Tap the green target when it appears'):L('Yeşile dönünce dokun','Tap when it turns green'));
+  const full=R.mode==='full';
+  setPad(full?'wait':'dark',full?L('Bekle...','Wait...'):'',full?L('Yeşile dönünce dokun','Tap when it turns green'):(R.mode==='color'?L(`${R.tc.n} hedef çıkınca dokun`,`Tap the ${R.tc.n} target when it appears`):L('Hedef çıkınca dokun','Tap the target when it appears')));
   timesFoot();
-  const delay=rnd(1200,3400);
-  tm=setTimeout(()=>{if(R.fake&&Math.random()<R.fake)decoy();else go()},delay);
+  tm=setTimeout(()=>{if(R.fake&&Math.random()<R.fake)decoy();else go()},rnd(1200,3200));
 }
-function spot(cls){
-  const d=document.createElement('div');d.className='dot '+(cls||'');
+/* hedef oluştur: x,y oranları, hareket genliği ve fazı */
+function addDot(col,isTarget){
   const W=pad.clientWidth,H=pad.clientHeight,s=Math.min(R.size,W*.3,H*.3);
-  d.style.setProperty('--s',s+'px');d.style.left=ri(Math.ceil(s),Math.floor(W-s))+'px';d.style.top=ri(Math.ceil(s),Math.floor(H-s))+'px';
-  pad.appendChild(d);return d;
+  const margin=s/2+8,amp=R.amp*W;
+  const cx=rnd(Math.min(W/2,margin+amp),Math.max(W/2,W-margin-amp)),cy=rnd(margin,H-margin);
+  const el=document.createElement('button');el.className='dot';el.setAttribute('aria-label',col.n);
+  el.style.setProperty('--s',s+'px');el.style.setProperty('--col',col.c);el.style.left=cx+'px';el.style.top=cy+'px';
+  pad.appendChild(el);
+  const d={el,col,isTarget,cx,cy,amp,ph:rnd(0,6.28),sp:R.speed*(Math.random()<.5?-1:1)*rnd(.85,1.15)};
+  el._d=d;dots.push(d);return d;
+}
+function animate(){
+  if(!R.speed)return;
+  const t0=performance.now();
+  const step=now=>{const t=(now-t0)/1000;for(const d of dots)d.el.style.left=(d.cx+d.amp*Math.sin(d.ph+t*d.sp*2.2)).toFixed(1)+'px';raf=requestAnimationFrame(step)};
+  raf=requestAnimationFrame(step);
 }
 function decoy(){
   G.phase='fake';
-  if(R.target){setPad('dark');spot('fakeDot')}else setPad('fake',L('SARI','YELLOW'),L('Dokunma!','Don\'t tap!'));
+  if(R.mode==='full')setPad('fake',L('SARI','YELLOW'),L('Dokunma!','Don\'t tap!'));
+  else{setPad('dark');addDot(COLS[3],false)}
   tm=setTimeout(()=>{if(G.phase==='fake')arm()},800);
 }
 function go(){
-  G.phase='go';goAt=performance.now();
-  if(R.target){setPad('dark');spot()}else setPad('go',L('DOKUN!','TAP!'));
-  tm=setTimeout(()=>{if(G.phase==='go')hit(1500)},1500);
+  G.phase='go';
+  if(R.mode==='full')setPad('go',L('DOKUN!','TAP!'));
+  else{
+    setPad('dark');
+    const others=shuffle(COLS.filter(c=>c!==R.tc)).slice(0,R.extra);
+    shuffle([[R.tc,true],...others.map(c=>[c,false])]).forEach(([c,t])=>addDot(c,t));
+    animate();
+  }
+  goAt=performance.now();
+  tm=setTimeout(()=>{if(G.phase==='go')mistake(L('Çok geç!','Too slow!'))},2500);
 }
 function hit(ms){
-  clearTimeout(tm);ms=Math.round(ms);R.ms.push(ms);allMs.push(ms);
-  G.score+=Math.round(Math.max(0,1000-ms)/10*G.level);G.hud();Ui.ok(R.ms.length);
+  clearTimeout(tm);clearDots();ms=Math.round(ms);R.ms.push(ms);allMs.push(ms);
+  G.score+=Math.round(Math.max(0,1200-ms)/10*G.level);G.hud();Ui.ok(R.ms.length);
   G.phase='res';setPad('res',ms+' ms',ms<=R.limit?L('Güzel!','Nice!'):L('Biraz yavaş','A bit slow'));timesFoot();
   tm=setTimeout(()=>{if(R.ms.length>=TRIES)finish();else arm()},900);
 }
 function mistake(msg){
-  clearTimeout(tm);G.lives--;G.hud();Ui.fail();G.phase='res';setPad('wait',msg,'');G.toast(msg,true);
+  clearTimeout(tm);clearDots();G.lives--;G.hud();Ui.fail();G.phase='res';setPad('wait',msg,'');G.toast(msg,true);
   if(G.lives<=0){G.phase='lost';G.foot(`<p>${L('Canların bitti.','No lives left.')}</p><button class="btn" id="end">${L('Sonucu gör','See result')}</button>`);return}
   tm=setTimeout(arm,1100);
 }
@@ -111,15 +159,16 @@ function finish(){
 }
 pad.addEventListener('pointerdown',e=>{
   e.preventDefault();
-  const ph=G.phase;
-  if(ph==='wait')return mistake(L('Erken!','Too early!'));
-  if(ph==='fake'){if(!R.target||e.target.closest('.dot'))return mistake(L('Tuzak ışık!','That was a decoy!'));return}
-  if(ph==='go'){
-    if(R.target&&!e.target.closest('.dot'))return;
-    const ms=performance.now()-goAt;
-    if(ms<100)return mistake(L('Erken!','Too early!')); /* 100 ms altı insan tepkisi değil, tahmindir */
-    hit(ms);
-  }
+  const ph=G.phase,dot=e.target.closest('.dot'),d=dot&&dot._d;
+  if(ph==='wait')return R.mode==='full'?mistake(L('Erken!','Too early!')):undefined;
+  if(ph==='fake'){if(R.mode==='full'||d)return mistake(L('Tuzak!','Decoy!'));return}
+  if(ph!=='go')return;
+  const ms=performance.now()-goAt;
+  if(R.mode==='full'){if(ms<100)return mistake(L('Erken!','Too early!'));return hit(ms)}
+  if(!d)return;                       /* boşluğa dokunmak ceza değil */
+  if(!d.isTarget)return mistake(L(`Yanlış renk! ${R.tc.n} olmalıydı`,`Wrong colour! It was ${R.tc.n}`));
+  if(ms<100)return mistake(L('Erken!','Too early!')); /* 100 ms altı insan tepkisi değil, tahmindir */
+  hit(ms);
 });
 document.addEventListener('click',e=>{
   const id=e.target.id;
@@ -128,13 +177,14 @@ document.addEventListener('click',e=>{
   else if(id==='retry')ready();
   else if(id==='end'){clearTimeout(tm);setPad('dark');G.over(allMs.length?{ms:Math.max(50,Math.min(5000,Math.round(allMs.reduce((a,b)=>a+b,0)/allMs.length)))}:{})}
 });
-setPad('go',L('DOKUN!','TAP!'),'');
-G.rule(L('Ekran yeşile dönünce olabildiğince hızlı dokun.','Tap as fast as you can when it turns green.'));
+/* açılış görüntüsü: hareketli hedefler */
+setPad('dark');R=config(11);R.tc=COLS[0];[[COLS[0],true],[COLS[2],false],[COLS[1],false]].forEach(([c,t])=>addDot(c,t));animate();
+G.rule(L('Ekran yeşile dönünce ya da hedef çıkınca olabildiğince hızlı dokun.','Tap as fast as you can when it turns green or a target appears.'));
 G.intro([
   L('Ekran <b>kırmızıyken bekle</b>. Yeşile döndüğü an dokun.','<b>Wait while it\'s red.</b> Tap the moment it turns green.'),
   L('Tepki süren milisaniyeyle ölçülür. Her seviyede 5 deneme var; ortalaman hedefin altında olmalı.','Your reaction is measured in ms. 5 tries per level; your average must beat the target.'),
-  L('Başta hedef 650 ms. İlerledikçe hedef düşer, <b>sarı tuzak ışıklar</b> ve ekranda rastgele çıkan hedefler gelir.','The first target is 650 ms. Later it gets tighter, with <b>yellow decoys</b> and targets anywhere on screen.'),
-  L('Erken dokunmak ya da tuzağa basmak bir can götürür. 3 canın var.','Tapping early or hitting a decoy costs a life. You have 3.')
+  L('İlerledikçe ekranda <b>yeşil bir hedef</b> çıkar; hedef küçülür, sonra <b>sağa sola hareket eder</b>. En sonda farklı renkli hedefler gelir, sadece istenen renge dokunursun.','Later a <b>green target</b> appears; it shrinks, then <b>moves left and right</b>. Finally other colours join and you tap only the right one.'),
+  L('Erken dokunmak, tuzağa ya da yanlış renge basmak bir can götürür. 3 canın var.','Tapping early, a decoy or the wrong colour costs a life. You have 3.')
 ]);
 }
 </script>
