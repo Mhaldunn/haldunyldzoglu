@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klavye Hafızası</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ortak.css">
+<style>
+/* VOICE game; IDEA a backlit keyboard on a desk; PICTURE the keyboard; COLOUR graphite keys, amber backlight;
+   TYPE Rubik 800 key caps; LAYOUT title + score, rule strip, keyboard centred, action bar */
+.stage{background:radial-gradient(ellipse at 50% 30%,#3a2c22,#211812 70%);display:grid;place-items:center;padding:14px;overflow:hidden}
+.wrap{width:100%;container-type:inline-size;display:grid;place-items:center}
+.kb{--k:min(calc((100cqw - 26px) / 13.6),64px);background:linear-gradient(#2d2d33,#1f1f24);border-radius:18px;padding:12px;box-shadow:0 10px 0 #121215,0 18px 30px rgba(0,0,0,.4),inset 0 1px 0 #44444c;display:flex;flex-direction:column;gap:calc(var(--k) * .14);align-items:center}
+.row{display:flex;gap:calc(var(--k) * .14)}
+.key{width:var(--k);height:calc(var(--k) * var(--kh,1.12));border:0;border-radius:calc(var(--k) * .16);background:linear-gradient(#3d3d45,#33333a);box-shadow:0 calc(var(--k) * .07) 0 #18181c,inset 0 1px 0 #55555e;color:#8b8b96;font:800 calc(var(--k) * .42) Rubik,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;position:relative;transition:transform .08s,background .15s}
+.key:active{transform:translateY(2px)}
+.key.blank{color:transparent}
+.key.lit{background:linear-gradient(#ffd166,#f3a712);color:#2a1a00;box-shadow:0 calc(var(--k) * .07) 0 #a86c00,0 0 calc(var(--k) * .5) rgba(255,190,60,.7)}
+.key.ok{background:linear-gradient(#5ff0a0,#28b866);color:#05250f;box-shadow:0 calc(var(--k) * .07) 0 #17733e}
+.key.ans{box-shadow:0 0 0 3px #ffd166,0 calc(var(--k) * .07) 0 #18181c;color:#ffd166}
+.key.bad{background:linear-gradient(#ff7676,#d8302b);color:#fff;animation:shake .35s}
+.key i{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;border-radius:10px;background:var(--chalk);color:#071b33;font:800 12px/20px Rubik,sans-serif;font-style:normal;padding:0 4px}
+.space{width:calc(var(--k) * 5.5);height:calc(var(--k) * .8);border-radius:calc(var(--k) * .16);background:linear-gradient(#3d3d45,#33333a);box-shadow:0 calc(var(--k) * .07) 0 #18181c}
+.recall .key:not(.ok):hover{background:linear-gradient(#4a4a54,#3d3d45)}
+@media(max-width:600px){.stage{padding:8px}.kb{padding:8px;border-radius:12px;--kh:1.6}.key i{top:-9px;right:-9px}}
+</style>
+</head>
+<body class="game">
+<div class="app">
+  <header id="hdr"></header>
+  <div class="rule"><p id="rt"></p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
+  <div class="stage" id="stage">
+    <div class="wrap"><div class="kb" id="kb"></div></div>
+    <div class="toast" id="toast"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+<script src="../ayarlar.js"></script>
+<script src="../ortak.js"></script>
+<script>
+{
+const G=Ui.game('klavye'),{pick,shuffle}=Ui;
+const ROWS=Skor.LANG==='en'?['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM']:['1234567890','QWERTYUIOPĞÜ','ASDFGHJKLŞİ','ZXCVBNMÖÇ'];
+const KEYS=ROWS.flatMap(r=>[...r].map(ch=>({ch,digit:/\d/.test(ch)})));
+const kb=document.getElementById('kb');
+let R=null,step=0;
+
+/* Yumuşak artış: 3 tuş ve 6 sn ile başlar; yazılar 4. seviyeye kadar görünür, rakamlar 4'te, sıralı yanma 7'de gelir */
+function config(lv){
+  return {
+    count:Math.min(3+Math.floor((lv-1)/2),12),
+    seq:lv>=7&&lv%3!==0,
+    labels:lv<=3,
+    digits:lv>=4,
+    show:Math.max(2,6-0.2*(lv-1)),
+    step:Math.max(.45,1-0.04*(lv-7))
+  };
+}
+function makeRound(){
+  const c=config(G.level),pool=KEYS.filter(k=>c.digits||!k.digit);
+  return Object.assign(c,{lit:shuffle(pool.slice()).slice(0,c.count),found:new Set(),bad:null,flash:null});
+}
+function render(){
+  const ph=G.phase;kb.className='kb '+ph;
+  const reveal=ph==='reveal'||ph==='won';
+  kb.innerHTML=ROWS.map(row=>`<div class="row">${[...row].map(ch=>{
+    const k=R?R.lit.findIndex(x=>x.ch===ch):-1,isLit=k>=0;
+    let cls='key',badge='';
+    const labelsOn=ph==='intro'||ph==='ready'||ph==='over'||(R&&R.labels)||reveal;
+    if(!labelsOn)cls+=' blank';
+    if(ph==='memo'&&!R.seq&&isLit)cls+=' lit';
+    if(ph==='memo'&&R.seq&&R.flash===ch)cls+=' lit';
+    if(R&&R.found.has(ch)){cls=cls.replace(' blank','')+' ok';if(R.seq)badge=`<i>${k+1}</i>`}
+    if(reveal&&isLit&&!R.found.has(ch)){cls=cls.replace(' blank','')+' ans';if(R.seq)badge=`<i>${k+1}</i>`}
+    if(R&&R.bad===ch)cls+=' bad';
+    return `<button class="${cls}" data-k="${ch}" aria-label="${cls.includes('blank')?L('Tuş','Key'):ch}">${ch}${badge}</button>`;
+  }).join('')}</div>`).join('')+'<div class="space"></div>';
+}
+function ruleText(){
+  const n=R.lit.length;
+  return R.seq?L(`<b>${n} tuş</b> sırayla yanacak. Aynı sırayla dokun.`,`<b>${n} keys</b> light up one by one. Tap them in the same order.`)
+              :L(`<b>${n} tuş</b> yanacak. Hepsinin yerine dokun (sıra önemsiz).`,`<b>${n} keys</b> light up. Tap all of them (any order).`);
+}
+function ready(){
+  G.stop();G.phase='ready';R=makeRound();step=0;render();G.rule(ruleText());
+  const news={4:L('Yeni: rakamlar da yanabilir ve kapanınca tuş yazıları kaybolur.','New: digits can light up, and key labels disappear when hidden.'),7:L('Yeni: tuşlar tek tek yanıyor, aynı sırayla dokun.','New: keys light one at a time; tap in the same order.')}[G.level];
+  const info=R.seq?'':`<p>${L(`<b>${Ui.dec(Math.round(R.show*10)/10)} saniye</b> görünecek.`,`Visible for <b>${Math.round(R.show*10)/10} seconds</b>.`)} ${R.labels?L('Kapanınca tuş yazıları görünür kalacak.','Key labels stay visible after.'):L('Kapanınca <b>tuş yazıları da kaybolacak</b>.','Key labels <b>disappear</b> too.')}</p>`;
+  G.levelCard(ruleText(),(news?`<p><b>${news}</b></p>`:'')+info);G.foot('');G.hud();
+}
+function memo(){
+  G.phase='memo';G.panel('');Ui.start();
+  if(R.seq){
+    let i=0;G.foot(`<p>${L('İzle ve sırayı ezberle...','Watch and remember the order...')}</p>`);
+    const next=()=>{
+      if(G.phase!=='memo')return;
+      if(i>=R.lit.length){R.flash=null;render();setTimeout(recall,250);return}
+      R.flash=R.lit[i].ch;render();Ui.beep(520+i*40,.08);i++;
+      setTimeout(()=>{R.flash=null;render();setTimeout(next,140)},R.step*1000);
+    };
+    render();setTimeout(next,400);
+  }else{
+    render();G.foot(`<p>${L('Ezberle!','Memorise!')}</p><button class="btn" id="skip">${L('Ezberledim','Got it')}</button>`);
+    G.countdown(R.show,recall);
+  }
+}
+function recall(){
+  if(G.phase!=='memo')return;
+  R.left=R.seq?0:G.left();G.stop();G.phase='recall';render();
+  G.foot(`<p>${L('Yerlerine dokun','Tap the keys')}: <span id="prog">0 / ${R.lit.length}</span></p>`);
+}
+function tap(ch){
+  if(R.found.has(ch))return;
+  const want=R.seq?[R.lit[step].ch]:R.lit.map(k=>k.ch);
+  if(want.includes(ch)){
+    R.found.add(ch);step++;G.score+=10*G.level;Ui.ok(step);
+    if(step===R.lit.length)return win();
+    render();G.hud();document.getElementById('prog').textContent=`${step} / ${R.lit.length}`;
+  }else{R.bad=ch;lose()}
+}
+function win(){
+  const bonus=50*G.level+Math.round(R.left/1000*20*G.level);
+  G.score+=bonus;G.phase='won';render();G.hud();G.toast(L('Doğru! +','Correct! +')+bonus);Ui.win();
+  G.foot(`<p>${L('Seviye','Level')} ${G.level} ${L('tamam.','done.')}</p>`);G.level++;setTimeout(ready,1300);
+}
+function lose(){
+  G.lives--;G.phase='reveal';render();Ui.fail();G.hud();
+  G.lostFoot(L('Yanlış tuş. Doğrusu sarı çerçeveli.','Wrong key. The right ones are outlined.'));
+}
+kb.addEventListener('pointerdown',e=>{const el=e.target.closest('.key');if(!el||G.phase!=='recall')return;e.preventDefault();tap(el.dataset.k)});
+kb.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&G.phase==='recall'){const el=e.target.closest('.key');if(el){e.preventDefault();tap(el.dataset.k)}}});
+document.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='start'||id==='again'){G.reset();ready()}
+  else if(id==='go')memo();
+  else if(id==='skip'&&G.phase==='memo')recall();
+  else if(id==='retry')ready();
+  else if(id==='end')G.over();
+});
+R={lit:shuffle(KEYS.slice()).slice(0,6),found:new Set(),labels:true,seq:false};
+G.phase='memo';render();
+G.rule(L('Yanan tuşları ezberle, sonra yerlerine dokun.','Memorise the lit keys, then tap where they were.'));
+G.intro([
+  L('Klavyede bazı <b>harf ve rakamlar yanar</b>, birkaç saniye açık kalır.','Some <b>keys light up</b> for a few seconds.'),
+  L('Sonra söner. Yanan tuşların <b>yerlerine dokun</b>.','Then they go dark. <b>Tap the keys</b> that were lit.'),
+  L('Başta 3 tuş ve 6 saniye. İlerledikçe tuş artar, süre kısalır, yazılar kaybolur ve tuşlar <b>sırayla</b> yanar.','Starts with 3 keys and 6 seconds. Later: more keys, less time, hidden labels and keys lit <b>in sequence</b>.'),
+  L('3 canın var. Yanlış tuşa dokunursan bir can gider.','You have 3 lives. A wrong key costs one.')
+]);
+}
+</script>
+</body>
+</html>
