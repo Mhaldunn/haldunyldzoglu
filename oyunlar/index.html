@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Akıl Oyunları</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Literata:wght@400&family=Roboto+Mono:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ortak.css">
+<style>
+/* VOICE game arcade lobby, inviting
+   IDEA a games cabinet shelf: each game is a box showing its own board in miniature
+   PICTURE the five miniature boards on the cards
+   COLOUR warm dark ground, each game's own surface colour (felt, graphite, slate, paper, phone)
+   TYPE Rubik 800 titles, Rubik 500 text
+   LAYOUT title and player name across the top, cards in a 3/2/1 column grid, score table with game tabs below */
+.wrap{max-width:1100px;margin:0 auto;padding-top:max(24px,env(safe-area-inset-top,0px));padding-bottom:max(32px,env(safe-area-inset-bottom,0px));padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.top{display:flex;justify-content:space-between;align-items:end;gap:16px 24px;flex-wrap:wrap;margin-bottom:22px}
+.top h1{font-size:clamp(34px,6vw,52px)}
+.top p{margin:6px 0 0;color:var(--mut);max-width:46ch}
+.me{background:var(--panel);border-radius:16px;padding:14px 16px;min-width:min(100%,320px)}
+.me .who{margin:0}
+.me small{display:block;color:var(--mut);font-size:13px;margin-top:8px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.g{background:var(--panel);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;color:inherit;box-shadow:0 0 0 1px var(--line);transition:transform .15s,box-shadow .15s}
+.g:hover{transform:translateY(-3px);box-shadow:0 0 0 2px var(--chalk)}
+.pic{height:150px;position:relative;overflow:hidden;display:grid;place-items:center}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.body h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em;display:flex;gap:10px;align-items:baseline}
+.body h2 span{color:var(--mut);font-size:15px}
+.body p{margin:0;color:var(--mut);flex:1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+.row small{color:var(--mut);font-size:14px}
+.row small b{color:var(--ink);font-size:16px}
+.row .btn{width:auto;min-height:42px;padding:8px 18px;font-size:16px}
+/* minyatürler */
+.p1{background:radial-gradient(ellipse at 50% 40%,#1d8a58,#167048 50%,#0d4f32);box-shadow:inset 0 0 0 8px #6b3d22}
+.ball{position:absolute;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;box-shadow:4px 5px 0 rgba(0,0,0,.28)}
+.ball span{background:#fffaf0;color:#17120f;font:800 15px Rubik,sans-serif;border-radius:999px;padding:2px 6px}
+.ball.k{background:#1d1b1f}.ball.k span{color:#9d968a}
+.p2{background:radial-gradient(ellipse at 50% 30%,#3a2c22,#211812)}
+.kb{background:#26262b;border-radius:10px;padding:8px;display:grid;gap:5px}
+.kb div{display:flex;gap:5px;justify-content:center}
+.kb i{width:22px;height:24px;border-radius:5px;background:#3d3d45;box-shadow:0 2px 0 #18181c}
+.kb i.l{background:#f3b50a;box-shadow:0 2px 0 #a86c00,0 0 12px rgba(255,190,60,.7)}
+.p3{background:#2a2f33}
+.tiles{display:grid;grid-template-columns:repeat(4,44px);gap:7px}
+.tiles b{height:44px;border-radius:8px;display:grid;place-items:center;font:800 17px Rubik,sans-serif;color:#fff;background:#23893f}
+.tiles b.r{background:#b82520}.tiles b.n{background:#5b5a57}
+.p4{background:radial-gradient(ellipse at 50% 0,#3a2c22,#211812)}
+.page{background:#fbf4e2;color:#2a2420;width:84%;padding:12px 14px;border-radius:4px;font:400 13px/1.7 Literata,Georgia,serif;box-shadow:0 8px 18px rgba(0,0,0,.4);transform:rotate(-1.5deg)}
+.page mark{background:#9ee6b4;border-radius:3px;padding:0 2px}
+.p5{background:#0f1114}
+.ph{display:grid;gap:7px;width:84%}
+.ph div{background:#1c2026;border-radius:10px;padding:7px 10px;display:flex;gap:10px;align-items:center;font:700 15px "Roboto Mono",monospace;color:#fff}
+.ph div.s{box-shadow:0 0 0 2px var(--chalk);background:#1d3150}
+.ph i{width:22px;height:22px;border-radius:50%;flex:none}
+/* skor tablosu */
+.board{margin-top:34px;background:var(--panel);border-radius:20px;padding:18px clamp(14px,3vw,24px)}
+.board h2{margin:0 0 4px;font-size:28px;font-weight:800;letter-spacing:-.02em}
+.board>p{margin:0 0 14px;color:var(--mut)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px}
+.tabs button{flex:none;border:0;border-radius:999px;background:var(--bg);color:var(--ink);font:700 15px Rubik,sans-serif;padding:9px 14px;cursor:pointer;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--chalk);color:#071b33}
+.lb small{display:inline}
+.date{color:var(--mut);font-size:13px}
+.board .lb li{grid-template-columns:32px minmax(0,1fr) auto auto;gap:12px;padding:8px 12px}
+footer{margin-top:22px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>Akıl Oyunları</h1><p>Hafızanı ve reflekslerini çalıştıran 5 oyun. Adını yaz, istediğin oyunu seç; her oyunun kendi skor tablosu var.</p></div>
+    <div class="me" id="me"></div>
+  </div>
+  <div class="games" id="games"></div>
+  <section class="board">
+    <h2>Skor tablosu</h2>
+    <p>Her oyunun en iyi 10 skoru. Senin satırların mavi.</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="table"></div>
+  </section>
+  <footer>Skorlar bu tarayıcıda saklanır; aynı cihazda oynayan herkes aynı tabloda görünür.</footer>
+</div>
+<script src="ortak.js"></script>
+<script>
+{
+const PICS={
+  sayi:`<div class="pic p1"><div class="ball" style="left:14%;top:20%;background:#d8302b"><span>-12</span></div><div class="ball" style="left:40%;top:46%;background:#2563d9"><span>47</span></div><div class="ball k" style="left:64%;top:16%"><span>?</span></div><div class="ball" style="left:74%;top:54%;background:#f3b50a"><span>8,5</span></div></div>`,
+  klavye:`<div class="pic p2"><div class="kb">${['0001000000','0000010001','001000000','000100000'].map(r=>`<div>${[...r].map(c=>`<i class="${c==='1'?'l':''}"></i>`).join('')}</div>`).join('')}</div></div>`,
+  renk:`<div class="pic p3"><div class="tiles"><b>27</b><b class="r">63</b><b class="n">14</b><b class="r">88</b><b class="n">35</b><b>51</b><b class="r">72</b><b class="n">19</b></div></div>`,
+  kelime:`<div class="pic p4"><div class="page">Sabah <mark>kitap</mark> aldı ve yürüdü. Komşu <mark>kitap</mark> okudu, kitaplar masada kaldı. Akşam yeni bir <mark>kitap</mark> geldi.</div></div>`,
+  telefon:`<div class="pic p5"><div class="ph"><div><i style="background:#2563d9"></i>0532 481 27 96</div><div class="s"><i style="background:#d8302b"></i>0545 120 63 08</div><div><i style="background:#2a9d4b"></i>0505 774 19 52</div></div></div>`
+};
+let tab=Skor.GAMES[0].id;
+try{tab=localStorage.getItem('akil-sekme')||tab}catch(e){}
+function me(){
+  const total=Skor.GAMES.reduce((s,g)=>s+Skor.list(g.id).filter(e=>e.ad===Skor.player()).length,0);
+  document.getElementById('me').innerHTML=Skor.nameField()+`<small id="meInfo">${Skor.rawPlayer().trim()?`${total} oyun kaydın var.`:'Adını yazmazsan skorların "Misafir" olarak kaydedilir.'}</small>`;
+}
+function games(){
+  document.getElementById('games').innerHTML=Skor.GAMES.map((g,i)=>`<a class="g" href="${g.yol}">${PICS[g.id]}<div class="body"><h2>${g.ad}<span>${i+1}</span></h2><p>${g.acik}</p><div class="row"><small>En iyin: <b>${Skor.num(Skor.best(g.id))}</b></small><span class="btn">Oyna</span></div></div></a>`).join('');
+}
+function board(){
+  if(!Skor.GAMES.some(g=>g.id===tab))tab=Skor.GAMES[0].id;
+  document.getElementById('tabs').innerHTML=Skor.GAMES.map(g=>`<button role="tab" data-t="${g.id}" aria-selected="${g.id===tab}">${g.ad}</button>`).join('');
+  const a=Skor.list(tab).slice(0,10),pl=Skor.player();
+  document.getElementById('table').innerHTML=a.length?'<ol class="lb">'+a.map((e,i)=>`<li class="${e.ad===pl?'me':''}"><b>${i+1}</b><span>${Skor.esc(e.ad)}<small>${Skor.esc(e.not)}</small></span><span class="date">${new Date(e.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><b>${Skor.num(e.puan)}</b></li>`).join('')+'</ol>':'<p class="empty">Bu oyunda henüz skor yok. İlk sen ol!</p>';
+}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;try{localStorage.setItem('akil-sekme',tab)}catch(err){}board()});
+document.addEventListener('input',e=>{if(e.target.id==='playerName'){games();board();const t=Skor.GAMES.reduce((s,g)=>s+Skor.list(g.id).filter(x=>x.ad===Skor.player()).length,0);document.getElementById('meInfo').textContent=Skor.rawPlayer().trim()?`${t} oyun kaydın var.`:'Adını yazmazsan skorların "Misafir" olarak kaydedilir.'}});
+me();games();board();
+}
+</script>
+</body>
+</html>

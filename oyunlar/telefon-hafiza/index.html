@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Telefon Hafızası</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ortak.css">
+<style>
+/* VOICE game, focused
+   IDEA a phone's contact list; numbers vanish and you dial the chosen ones from memory
+   PICTURE contact cards filling the stage
+   COLOUR warm dark ground, near-black phone screen, white contact cards, chalk-blue highlight, green/red digits on check
+   TYPE Roboto Mono for numbers so digits line up, Rubik for names
+   LAYOUT title + score row, rule strip, contacts grid (1 column on phone, 2 on laptop), answer inputs replace the list */
+.stage{background:#0f1114;box-shadow:inset 0 0 0 1px #2b2f36;padding:14px;overflow:auto}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;align-content:start}
+.ct{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-items:center;background:#1c2026;border-radius:14px;padding:10px 12px;position:relative;transition:box-shadow .2s,background .2s}
+.av{grid-row:span 2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:800 18px Rubik,sans-serif;color:#fff}
+.ct b{font-weight:700;font-size:15px;color:#c9cfd8}
+.ct .no{font:700 clamp(19px,2.4vw,23px) "Roboto Mono",ui-monospace,monospace;letter-spacing:.02em;color:#fff;white-space:nowrap}
+.ct.pick{background:#1d3150;box-shadow:0 0 0 3px var(--chalk)}
+.ct.pick::after{content:"Bunu yazacaksın";position:absolute;right:10px;top:8px;background:var(--chalk);color:#071b33;font:800 12px Rubik,sans-serif;padding:2px 8px;border-radius:8px}
+.ct.gone .no{color:transparent;background:repeating-linear-gradient(90deg,#2b3038 0 12px,transparent 12px 16px);border-radius:4px}
+.memo .ct{animation:pop .25s ease-out backwards}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.form{display:grid;gap:12px;max-width:560px;margin:0 auto}
+.form label{display:grid;gap:6px;background:#1c2026;border-radius:14px;padding:12px 14px}
+.form label b{font-size:15px;color:#c9cfd8}
+.form input{font:700 22px "Roboto Mono",ui-monospace,monospace;letter-spacing:.06em;color:#fff;background:#0f1114;border:2px solid #2b3038;border-radius:10px;padding:10px 12px;width:100%}
+.form input:focus{outline:none;border-color:var(--chalk)}
+.res{background:#1c2026;border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.res b{color:#c9cfd8;font-size:15px}
+.dg{font:700 clamp(18px,2.6vw,24px) "Roboto Mono",ui-monospace,monospace;display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+.dg small{font:600 13px Rubik,sans-serif;color:var(--mut);width:100%}
+.dg span{display:inline-grid;place-items:center;min-width:1.05em;border-radius:4px}
+.dg .ok{color:#3ddc84}.dg .no{background:#5a1d1d;color:#ff7b7b}.dg .miss{background:#4a3c10;color:#ffd166;outline:1px dashed #ffd166}.dg .gap{width:.4em}
+.sum{font-size:14px;color:var(--mut)}
+@media(max-width:600px){.stage{padding:10px}.ct .no{font-size:19px}}
+</style>
+</head>
+<body class="game">
+<div class="app">
+  <header>
+    <div class="ttl"><a class="back" href="../">&lsaquo; Oyunlar</a><h1>Telefon Hafızası</h1></div>
+    <div class="hud">
+      <div class="st"><small>Seviye</small><b id="lv">1</b></div>
+      <div class="st"><small>Puan</small><b id="sc">0</b></div>
+      <div class="st"><small>Can</small><b class="hearts" id="hp"></b></div>
+      <div class="st"><small>En iyin</small><b id="bs">0</b></div>
+      <button class="ico" id="snd">Ses açık</button>
+    </div>
+  </header>
+  <div class="rule"><p id="rt">Numaraları ezberle.</p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
+  <div class="stage" id="stage">
+    <div id="view"></div>
+    <div class="toast" id="toast"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+<script src="../ortak.js"></script>
+<script>
+{
+const G=Ui.game('telefon'),{ri,pick,shuffle}=Ui;
+const view=document.getElementById('view');
+const NAMES=['Ayşe','Mehmet','Zeynep','Ahmet','Elif','Mustafa','Fatma','Emre','Selin','Burak','Merve','Can','Deniz','Kerem','Ece','Murat','Hande','Ali','Derya','Oğuz','Gizem','Kaan','Nur','Serkan'];
+const PRE=['530','532','533','535','536','538','541','542','543','544','545','505','506','507','551','552','553','554','555'];
+const AV=['#d8302b','#2563d9','#2a9d4b','#8044c9','#f2711c','#0e8a8a','#b8327a'];
+let R=null;
+const fmt=d=>`${d.slice(0,4)} ${d.slice(4,7)} ${d.slice(7,9)} ${d.slice(9,11)}`;
+
+function config(L){
+  const n=L<=2?3:L<=5?5:10;            /* 3 → 5 → 10 numara */
+  const k=L<=3?1:L<=7?2:3;             /* yazılacak numara sayısı */
+  const show=L<=5?10:L<=8?10:Math.max(7,10-(L-8)*0.5);
+  const hint=Math.max(2,4-0.25*(L-1)); /* son saniyelerde seçilenler işaretlenir */
+  return {n,k,show,hint};
+}
+function makeRound(){
+  const c=config(G.level),seen=new Set(),names=shuffle(NAMES.slice()),list=[];
+  while(list.length<c.n){
+    const d='0'+pick(PRE)+String(ri(0,9999999)).padStart(7,'0');
+    if(!seen.has(d)){seen.add(d);list.push({ad:names[list.length],d,c:pick(AV),pick:false})}
+  }
+  shuffle(list.slice()).slice(0,c.k).forEach(x=>x.pick=true);
+  return {...c,list,hintOn:false,answers:[]};
+}
+function renderList(hide){
+  view.className='list '+G.phase;
+  view.innerHTML=R.list.map(x=>`<div class="ct${R.hintOn&&x.pick?' pick':''}${hide?' gone':''}"><div class="av" style="background:${x.c}">${x.ad[0]}</div><b>${x.ad}</b><div class="no">${hide?'0000 000 00 00':fmt(x.d)}</div></div>`).join('');
+}
+function ready(){
+  G.stop();G.phase='ready';R=makeRound();view.innerHTML='';
+  G.rule(`<b>${R.n} numara</b> görünecek. Sonunda <b>${R.k}</b> tanesi seçilecek.`);
+  const news=G.level===3?'<p><b>Yeni:</b> 5 numara!</p>':G.level===4?'<p><b>Yeni:</b> artık 2 numara yazacaksın.</p>':G.level===6?'<p><b>Yeni:</b> 10 numara!</p>':'';
+  G.panel(`<div class="card"><h2>Seviye ${G.level}</h2>${news}<p class="big">${R.n} numara, ${String(R.show).replace('.',',')} saniye.</p><p>Son <b>${String(Math.round(R.hint*10)/10).replace('.',',')} saniyede</b> yazman gereken ${R.k>1?R.k+' numara':'numara'} mavi ile işaretlenecek. Sonra numaralar kapanır ve sen yazarsın.</p><button class="btn" id="go">Hazırım</button></div>`);
+  G.foot('');G.hud();
+}
+function memo(){
+  G.phase='memo';G.panel('');renderList(false);Ui.start();
+  G.foot('<p>Numaraları ezberle!</p>');
+  G.countdown(R.show,write,left=>{
+    if(!R.hintOn&&left<=R.hint*1000){R.hintOn=true;G.phase='hint';renderList(false);Ui.beep(990,.1,'triangle');G.rule(`İşaretli ${R.k>1?'numaralara':'numaraya'} odaklan!`)}
+  });
+}
+function write(){
+  G.phase='write';
+  const picks=R.list.filter(x=>x.pick);
+  view.className='form';
+  view.innerHTML=picks.map((x,i)=>`<label><b>${x.ad} adlı kişinin numarası</b><input id="in${i}" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="05__ ___ __ __"></label>`).join('');
+  G.rule('Seçilen numaraları yaz.');
+  G.foot('<p>Rakamları eksiksiz yaz.</p><button class="btn" id="check">Kontrol et</button>');
+  const f=document.getElementById('in0');if(f)f.focus();
+}
+function diff(want,got){
+  let html='',wrong=0,miss=0;
+  for(let i=0;i<want.length;i++){
+    if(i===4||i===7||i===9)html+='<span class="gap"></span>';
+    const g=got[i];
+    if(g===undefined){miss++;html+=`<span class="miss">${want[i]}</span>`}
+    else if(g===want[i])html+=`<span class="ok">${g}</span>`;
+    else{wrong++;html+=`<span class="no">${g}</span>`}
+  }
+  const extra=Math.max(0,got.length-want.length);
+  return {html,wrong:wrong+extra,miss};
+}
+function check(){
+  const picks=R.list.filter(x=>x.pick);let totalBad=0,good=0;
+  const out=picks.map((x,i)=>{
+    const got=(document.getElementById('in'+i).value||'').replace(/\D/g,'');
+    const r=diff(x.d,got);totalBad+=r.wrong+r.miss;good+=11-r.wrong-r.miss;
+    const sum=r.wrong+r.miss===0?'Tamamı doğru.':[r.wrong?`${r.wrong} rakam yanlış`:'',r.miss?`${r.miss} rakam eksik`:''].filter(Boolean).join(', ')+'.';
+    return `<div class="res"><b>${x.ad}</b><div class="dg"><small>Yazdığın</small>${r.html}</div><div class="dg"><small>Doğrusu</small>${fmt(x.d).split('').map(c=>c===' '?'<span class="gap"></span>':`<span>${c}</span>`).join('')}</div><div class="sum">${sum}</div></div>`;
+  });
+  G.phase='result';view.className='form';view.innerHTML=out.join('')+'<p class="sum">Yeşil: doğru rakam. Kırmızı: yanlış rakam. Sarı kesikli: eksik bıraktığın rakam.</p>';
+  G.score+=Math.max(0,good)*2*G.level;
+  if(totalBad===0){
+    const bonus=60*G.level;G.score+=bonus;G.hud();Ui.win();G.toast(`Kusursuz! +${bonus}`);
+    G.foot(`<p>Seviye ${G.level} tamam.</p><button class="btn" id="next">Sonraki seviye</button>`);G.level++;
+  }else{
+    G.lives--;G.hud();Ui.fail();G.toast(`${totalBad} rakam hatalı`,true);
+    G.foot(G.lives>0?`<p>${totalBad} rakam hatalı.</p><button class="btn" id="retry">Tekrar dene</button>`:`<p>Canların bitti.</p><button class="btn" id="end">Sonucu gör</button>`);
+  }
+}
+document.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='start'||id==='again'){G.reset();ready()}
+  else if(id==='go')memo();
+  else if(id==='check'&&G.phase==='write')check();
+  else if(id==='next'||id==='retry')ready();
+  else if(id==='end')G.over();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&G.phase==='write'&&/^in\d$/.test(e.target.id)){
+    e.preventDefault();const nx=document.getElementById('in'+(+e.target.id.slice(2)+1));nx?nx.focus():check();
+  }
+});
+R=makeRound();R.hintOn=true;G.phase='hint';renderList(false);
+G.intro(['Ekrana <b>3, 5 ya da 10 telefon numarası</b> gelir ve <b>10 saniye</b> görünür.','Son birkaç saniyede seviyene göre 1, 2 veya 3 numara <b>mavi ile işaretlenir</b>.','Numaralar kapanınca işaretli olanları yaz.','Hangi rakamı yanlış ya da eksik yazdığın tek tek gösterilir. 3 canın var.']);
+}
+</script>
+</body>
+</html>

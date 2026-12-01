@@ -7,6 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ortak.css">
 <style>
 /* VOICE occasion: a game, lively but focused
    IDEA a billiard table: numbered balls scattered on felt, turned to black 8-balls when hidden
@@ -78,10 +79,10 @@ h1{margin:0;font-weight:800;font-size:clamp(24px,4vw,34px);line-height:1.05;lett
 @media(prefers-reduced-motion:reduce){.ball,.memo .ball,.ball.bad{animation:none;transition:none}}
 </style>
 </head>
-<body>
+<body class="game">
 <div class="app">
   <header>
-    <h1>Sayı Hafızası</h1>
+    <div class="ttl"><a class="back" href="../">&lsaquo; Oyunlar</a><h1>Sayı Hafızası</h1></div>
     <div class="hud">
       <div class="st"><small>Seviye</small><b id="lv">1</b></div>
       <div class="st"><small>Puan</small><b id="sc">0</b></div>
@@ -102,6 +103,7 @@ h1{margin:0;font-weight:800;font-size:clamp(24px,4vw,34px);line-height:1.05;lett
   </div>
   <div class="foot" id="foot"></div>
 </div>
+<script src="../ortak.js"></script>
 <script>
 {
 const COLORS=[{k:'red',n:'KIRMIZI',c:'#d8302b'},{k:'blue',n:'MAVİ',c:'#2563d9'},{k:'yellow',n:'SARI',c:'#f3b50a'},{k:'purple',n:'MOR',c:'#8044c9'},{k:'orange',n:'TURUNCU',c:'#f2711c'}];
@@ -109,7 +111,7 @@ const IVORY='#efe4c8',BLACK='#1d1b1f';
 const $=s=>document.querySelector(s);
 const ballsEl=$('#balls'),felt=$('#felt'),panel=$('#panel'),foot=$('#foot'),rt=$('#rt'),bar=$('#bar'),sec=$('#sec'),toastEl=$('#toast');
 const S={level:1,score:0,lives:3,best:0,phase:'intro',round:null,step:0,muted:false,timer:0};
-try{S.best=+localStorage.getItem('sayi-hafiza-best')||0;S.muted=localStorage.getItem('sayi-hafiza-mute')==='1'}catch(e){}
+S.best=Skor.best('sayi');
 
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
@@ -204,17 +206,14 @@ function ruleHTML(r){
 function hud(){
   $('#lv').textContent=S.level;$('#sc').textContent=S.score.toLocaleString('tr-TR');$('#bs').textContent=S.best.toLocaleString('tr-TR');
   $('#hp').innerHTML=[0,1,2].map(i=>`<span class="${i<S.lives?'':'off'}">♥</span>`).join('');
-  const s=$('#snd');s.textContent=S.muted?'Ses kapalı':'Ses açık';s.setAttribute('aria-pressed',String(!S.muted));
+  S.muted=Ui.muted;const s=$('#snd');s.textContent=S.muted?'Ses kapalı':'Ses açık';s.setAttribute('aria-pressed',String(!S.muted));
 }
 let ac;
-function beep(f,d=.09,type='sine'){
-  if(S.muted)return;
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
-}
+const beep=(f,d,t)=>Ui.beep(f,d,t);
 function toast(t){toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastEl._t);toastEl._t=setTimeout(()=>toastEl.classList.remove('on'),1000)}
 function setPanel(html){panel.hidden=!html;panel.innerHTML=html||''}
 function setFoot(html){foot.innerHTML=html||''}
-function saveBest(){if(S.score>S.best){S.best=S.score;try{localStorage.setItem('sayi-hafiza-best',String(S.best))}catch(e){}}}
+function saveBest(){S.best=Math.max(S.best,S.score,Skor.best('sayi'))}
 
 /* --- Akış --- */
 function intro(){
@@ -222,10 +221,10 @@ function intro(){
   S.round.order.slice(0,3).forEach(b=>{b.done=true});
   S.phase='recall';render();S.phase='intro';
   rt.innerHTML='Sayıları ezberle, kapanınca yerlerine <b>sırayla</b> dokun.';sec.textContent='';bar.style.width='0';
-  setPanel(`<div class="card"><h2>Nasıl oynanır?</h2><ol><li>Masaya numaralı toplar gelir, <b>5 saniye</b> açık kalır.</li><li>Sonra hepsi siyaha döner. Yerlerine kurala göre sırayla dokun.</li><li>Her seviyede top artar, süre kısalır. İleride renkler ve yeni kurallar gelir: "sadece kırmızılar", "büyükten küçüğe"...</li><li>3 canın var. Yanlış topa dokunursan bir can gider.</li></ol><button class="btn" id="go">Oyuna başla</button></div>`);
+  setPanel(`<div class="card"><h2>Nasıl oynanır?</h2><ol><li>Masaya numaralı toplar gelir, <b>5 saniye</b> açık kalır.</li><li>Sonra hepsi siyaha döner. Yerlerine kurala göre sırayla dokun.</li><li>Her seviyede top artar, süre kısalır. İleride renkler ve yeni kurallar gelir: "sadece kırmızılar", "büyükten küçüğe"...</li><li>3 canın var. Yanlış topa dokunursan bir can gider.</li></ol>${Skor.nameField()}<button class="btn" id="go">Oyuna başla</button></div>`);
   setFoot('');hud();
 }
-function newGame(){S.level=1;S.score=0;S.lives=3;ready()}
+function newGame(){S.best=Skor.best('sayi');S.level=1;S.score=0;S.lives=3;ready()}
 function ready(){
   clearInterval(S.timer);S.phase='ready';S.step=0;S.round=makeRound();render();
   const r=S.round;rt.innerHTML=ruleHTML(r);sec.textContent='';bar.style.transition='none';bar.style.width='0';
@@ -274,8 +273,9 @@ function lose(){
   }
 }
 function over(){
-  S.phase='over';render();saveBest();hud();
-  setPanel(`<div class="card"><h2>Oyun bitti</h2><p>Ulaştığın seviye ve puanın:</p><div class="stats"><div><small>Seviye</small><b>${S.level}</b></div><div><small>Puan</small><b>${S.score.toLocaleString('tr-TR')}</b></div><div><small>En iyi</small><b>${S.best.toLocaleString('tr-TR')}</b></div></div><button class="btn" id="again">Yeniden oyna</button></div>`);
+  S.phase='over';render();
+  const hid=Skor.add('sayi',S.score,'Seviye '+S.level);S.best=Skor.best('sayi');hud();
+  setPanel(`<div class="card"><h2>Oyun bitti</h2><p><b>${Skor.esc(Skor.player())}</b>, sonucun kaydedildi.</p><div class="stats"><div><small>Seviye</small><b>${S.level}</b></div><div><small>Puan</small><b>${S.score.toLocaleString('tr-TR')}</b></div><div><small>En iyin</small><b>${S.best.toLocaleString('tr-TR')}</b></div></div><h3>Skor tablosu</h3>${Skor.table('sayi',hid,5)}<button class="btn" id="again">Yeniden oyna</button><a class="link" href="../">Diğer oyunlar</a></div>`);
   setFoot('');
 }
 
@@ -294,13 +294,11 @@ document.addEventListener('click',e=>{
   else if(id==='retry')ready();
   else if(id==='end')over();
   else if(id==='again')newGame();
-  else if(id==='snd'){S.muted=!S.muted;try{localStorage.setItem('sayi-hafiza-mute',S.muted?'1':'0')}catch(err){}hud()}
+  else if(id==='snd'){Ui.toggleMute();hud()}
 });
 new ResizeObserver(()=>render()).observe(felt);
 
-window.claude?.hot?.snapshot?.(()=>({best:S.best}));
-const boot=d=>{if(d&&d.best>S.best)S.best=d.best;intro()};
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+intro();
 }
 </script>
 </body>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kelime Avı</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ortak.css">
+<style>
+/* VOICE game, focused reading
+   IDEA a printed page under a desk lamp; the target word is hunted in the text
+   PICTURE the page of text itself
+   COLOUR warm dark ground, cream paper, ink text, green/red highlight marks after answering
+   TYPE Literata for the paragraph, Rubik for interface
+   LAYOUT title + score row, rule strip with the target word, page fills the stage (scrolls if long), answer box below */
+.stage{background:radial-gradient(ellipse at 50% 0,#3a2c22,#211812 75%);padding:16px;overflow:hidden;display:grid}
+.paper{background:#fbf4e2;color:#2a2420;border-radius:6px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:clamp(16px,3vw,32px);overflow:auto;font:400 clamp(16px,1.9vw,19px)/1.75 Literata,Georgia,serif;max-width:760px;width:100%;margin:0 auto;transition:filter .3s}
+.paper p{margin:0}
+.paper.hide{filter:blur(9px);user-select:none}
+.paper mark{background:transparent;color:inherit;border-radius:4px;padding:0 2px}
+.paper mark.t{background:#9ee6b4;box-shadow:0 0 0 1px #2a9d4b}
+.paper mark.d{background:transparent;text-decoration:underline wavy #d8302b;text-underline-offset:4px}
+.word{display:inline-block;background:var(--chalk);color:#071b33;border-radius:8px;padding:0 10px;font-weight:800}
+.ans{display:flex;gap:8px;align-items:center;flex:1}
+.ans input{width:110px;font:800 22px Rubik,sans-serif;text-align:center;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px;min-height:48px}
+.ans input:focus{outline:none;border-color:var(--chalk)}
+.step{width:48px;min-height:48px;border:0;border-radius:12px;background:var(--line);color:var(--ink);font:800 22px Rubik,sans-serif;cursor:pointer}
+@media(max-width:600px){.stage{padding:8px}.ans input{width:80px}}
+</style>
+</head>
+<body class="game">
+<div class="app">
+  <header>
+    <div class="ttl"><a class="back" href="../">&lsaquo; Oyunlar</a><h1>Kelime Avı</h1></div>
+    <div class="hud">
+      <div class="st"><small>Seviye</small><b id="lv">1</b></div>
+      <div class="st"><small>Puan</small><b id="sc">0</b></div>
+      <div class="st"><small>Can</small><b class="hearts" id="hp"></b></div>
+      <div class="st"><small>En iyin</small><b id="bs">0</b></div>
+      <button class="ico" id="snd">Ses açık</button>
+    </div>
+  </header>
+  <div class="rule"><p id="rt">Kelimenin kaç kere geçtiğini say.</p><span class="sec" id="sec"></span><div class="bar" id="bar"></div></div>
+  <div class="stage" id="stage">
+    <div class="paper" id="paper"></div>
+    <div class="toast" id="toast"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+<script src="../ortak.js"></script>
+<script>
+{
+const G=Ui.game('kelime'),{ri,pick,shuffle}=Ui;
+const paper=document.getElementById('paper');
+/* Aranacak kelimeler (isim) ve dolgu kelimeleri */
+const TARGETS=['kalem','kitap','deniz','elma','kedi','bulut','masa','yol','ağaç','çiçek','kuş','ev','okul','güneş','kapı','pencere','bahçe','şehir','dağ','nehir','araba','yıldız','balık','köprü','kale','orman','çay','saat','oyun','müzik'];
+const FILL=('ve bir bu çok daha sonra ama gibi için ile her en şimdi bugün yarın dün sabah akşam gece hızlı yavaş büyük küçük güzel eski yeni sıcak soğuk mavi yeşil sarı kırmızı uzun kısa sessiz kalabalık '+
+ 'gördü geldi gitti aldı verdi baktı yürüdü koştu düşündü söyledi anlattı sevdi bekledi buldu açtı kapattı okudu yazdı izledi dinledi taşıdı bıraktı hazırladı topladı '+
+ 'çocuk adam kadın arkadaş öğretmen komşu insanlar sokak meydan pazar mutfak oda bahar yaz kış sonbahar rüzgar yağmur kar ışık gölge sabır umut haber mektup resim hikaye şarkı ekmek su yemek').split(' ');
+const toUp=w=>w.charAt(0).toLocaleUpperCase('tr')+w.slice(1);
+const backVowel=w=>{const v=[...w].reverse().find(c=>'aeıioöuü'.includes(c));return 'aıou'.includes(v)};
+const decoyOf=w=>w+pick(backVowel(w)?['lar','la','dan']:['ler','le','den']);
+let R=null;
+
+function config(L){
+  const words=Math.min(22+L*12,170);
+  const k=ri(2,Math.min(3+L,14));
+  const decoys=L>=3?ri(1,Math.min(1+Math.floor(L/2),8)):0;
+  const time=Math.round(Math.max(8,Math.min(40,words*0.32*(1-0.025*(L-1)))));
+  return {words,k,decoys,time};
+}
+function makeRound(){
+  const c=config(G.level),target=pick(TARGETS);
+  const fill=FILL.filter(w=>!w.includes(target)&&!target.includes(w));
+  const toks=[];
+  for(let i=0;i<c.words-c.k-c.decoys;i++)toks.push({w:pick(fill),t:0});
+  for(let i=0;i<c.k;i++)toks.splice(ri(0,toks.length),0,{w:target,t:1});
+  for(let i=0;i<c.decoys;i++)toks.splice(ri(0,toks.length),0,{w:decoyOf(target),t:2});
+  /* cümlelere böl */
+  let i=0,out=[];
+  while(i<toks.length){
+    const len=Math.min(ri(5,11),toks.length-i),s=toks.slice(i,i+len);
+    s[0]={...s[0],w:toUp(s[0].w)};
+    if(len>7&&Math.random()<.5)s[ri(2,len-3)].comma=true;
+    s[len-1].end=Math.random()<.12?'!':'.';
+    out=out.concat(s);i+=len;
+  }
+  return {...c,target,toks:out};
+}
+function renderText(reveal){
+  paper.innerHTML='<p>'+R.toks.map(t=>{
+    const word=Skor.esc(t.w)+(t.comma?',':'')+(t.end||'');
+    if(reveal&&t.t===1)return `<mark class="t">${word}</mark>`;
+    if(reveal&&t.t===2)return `<mark class="d">${word}</mark>`;
+    return word;
+  }).join(' ')+'</p>';
+}
+function ready(){
+  G.stop();G.phase='ready';R=makeRound();paper.innerHTML='';paper.classList.remove('hide');
+  G.rule(`<span class="word">${R.target}</span> kelimesi kaç kere geçiyor?`);
+  const news=G.level===3?'<p><b>Yeni:</b> ekli haller de karışacak ("'+decoyOf(R.target)+'" gibi). <b>Bunlar sayılmaz</b>, sadece tam kelime.</p>':'';
+  G.panel(`<div class="card"><h2>Seviye ${G.level}</h2>${news}<p class="big">Aranan kelime: <span class="word">${R.target}</span></p><p>Yaklaşık ${R.toks.length} kelimelik paragraf, <b>${R.time} saniye</b> görünecek. Süre bitince yazı bulanıklaşır, aklındaki sayıyı yaz.</p><button class="btn" id="go">Başla</button></div>`);
+  G.foot('');G.hud();
+}
+function answerFoot(){
+  G.foot(`<div class="ans"><button class="step" id="minus" aria-label="Azalt">&minus;</button><input id="n" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="0" aria-label="Cevabın"><button class="step" id="plus" aria-label="Artır">+</button></div><button class="btn" id="answer">Cevapla</button>`);
+}
+function read(){
+  G.phase='read';G.panel('');renderText(false);paper.scrollTop=0;Ui.start();answerFoot();
+  G.countdown(R.time,()=>{if(G.phase==='read'){paper.classList.add('hide');G.phase='late';G.rule(`Süre bitti. <span class="word">${R.target}</span> kaç kere geçiyordu?`)}});
+}
+function answer(){
+  if(G.phase!=='read'&&G.phase!=='late')return;
+  const n=parseInt(document.getElementById('n').value,10),left=G.phase==='read'?G.left():0;
+  G.stop();G.phase='result';paper.classList.remove('hide');renderText(true);
+  if(n===R.k){
+    const pts=20*G.level+Math.round(left/1000)*2*G.level;G.score+=pts;G.hud();Ui.win();G.toast(`Doğru! +${pts}`);
+    G.foot(`<p>Doğru: ${R.k} kere. ${R.decoys?'Dalgalı çizili olanlar ekli halleriydi.':''}</p><button class="btn" id="next">Sonraki seviye</button>`);
+    G.level++;
+  }else{
+    G.lives--;G.hud();Ui.fail();G.toast(isNaN(n)?'Cevap yok':`Sen ${n} dedin`,true);
+    G.foot(G.lives>0?`<p>Doğrusu <b>${R.k}</b> kere (yeşil işaretli).</p><button class="btn" id="retry">Tekrar dene</button>`:`<p>Doğrusu <b>${R.k}</b> kere. Canların bitti.</p><button class="btn" id="end">Sonucu gör</button>`);
+  }
+}
+function nudge(d){const el=document.getElementById('n');el.value=Math.max(0,Math.min(99,(parseInt(el.value,10)||0)+d))}
+document.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='start'||id==='again'){G.reset();ready()}
+  else if(id==='go')read();
+  else if(id==='minus')nudge(-1);
+  else if(id==='plus')nudge(1);
+  else if(id==='answer')answer();
+  else if(id==='next'||id==='retry')ready();
+  else if(id==='end')G.over();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='n'){e.preventDefault();answer()}});
+document.addEventListener('input',e=>{if(e.target.id==='n')e.target.value=e.target.value.replace(/\D/g,'')});
+G.level=4;R=makeRound();G.level=1;renderText(false);
+G.intro(['Ekranda bir <b>kelime</b> ve bir <b>paragraf</b> çıkar.','Süre bitmeden kelimenin paragrafta <b>kaç kere geçtiğini</b> say ve yaz. Erken cevaplarsan ek puan alırsın.','Süre bitince yazı bulanıklaşır, aklındaki sayıyı yazabilirsin.','Seviye ilerledikçe paragraf uzar, süre kısalır ve "kalemler", "kalemle" gibi <b>ekli haller</b> karışır. Onlar sayılmaz. 3 canın var.']);
+}
+</script>
+</body>
+</html>

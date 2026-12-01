@@ -1,5 +1,5 @@
 # haldunyldzoglu
 
-## Oyunlar
+## Akıl Oyunları
 
-- [Sayı Hafızası](oyunlar/sayi-hafiza/) — sayıları ezberle, kurala göre sırayla bul.
+[oyunlar/](oyunlar/) klasöründe 5 hafıza ve refleks oyunu var (Sayı Hafızası, Klavye Hafızası, Renk Hafızası, Kelime Avı, Telefon Hafızası). Giriş sayfası `oyunlar/index.html`.
