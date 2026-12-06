@@ -6,11 +6,11 @@
 <title>Sayı Hafızası</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ortak.css">
 <style>
 /* VOICE game; IDEA billiard table, numbered balls turn to black 8-balls when hidden;
-   PICTURE the felt table; COLOUR green felt, wood rail, ball colours; TYPE Rubik 800;
+   PICTURE the felt table; COLOUR green felt, wood rail, ball colours; TYPE Manrope 800;
    LAYOUT title + score row, rule strip, table, action bar */
 :root{--felt:#167048;--felt2:#0d4f32;--wood:#6b3d22}
 .table{position:relative;border-radius:30px;background:linear-gradient(160deg,#8a5230,var(--wood) 40%,#4a2914);box-shadow:inset 0 2px 0 #a8683f,inset 0 -3px 0 #3a1f0f;padding:16px}
@@ -24,7 +24,7 @@
 .ball.hid span::after{content:"?"}
 .recall .ball.hid:hover{transform:translate(-50%,-50%) scale(1.06)}
 .ball:active{transform:translate(-50%,-50%) scale(.94)}
-.ball i{position:absolute;right:-4px;top:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--ok);color:#06210f;font:800 13px/24px Rubik,sans-serif;text-align:center;font-style:normal;padding:0 5px}
+.ball i{position:absolute;right:-4px;top:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--ok);color:#06210f;font:800 13px/24px Manrope,sans-serif;text-align:center;font-style:normal;padding:0 5px}
 .ball.ok{outline:3px solid var(--ok);outline-offset:2px}
 .ball.ans i{background:#f6eedb}
 .ball.bad{outline:3px solid var(--bad);outline-offset:2px;animation:shake .35s}

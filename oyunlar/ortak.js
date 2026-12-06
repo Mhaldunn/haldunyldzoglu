@@ -16,7 +16,7 @@ const setPref=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 
 /* --- dil ve tema --- */
 const LANG=pref('akil-dil','tr')==='en'?'en':'tr';
-const THEME=pref('akil-tema','dark')==='light'?'light':'dark';
+const THEME=pref('akil-tema','light')==='dark'?'dark':'light';
 document.documentElement.dataset.theme=THEME;
 document.documentElement.lang=LANG;
 const L=(tr,en)=>LANG==='en'?en:tr;

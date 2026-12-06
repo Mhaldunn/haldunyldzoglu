@@ -6,23 +6,23 @@
 <title>Klavye Hafızası</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ortak.css">
 <style>
 /* VOICE game; IDEA a backlit keyboard on a desk; PICTURE the keyboard; COLOUR graphite keys, amber backlight;
-   TYPE Rubik 800 key caps; LAYOUT title + score, rule strip, keyboard centred, action bar */
+   TYPE Manrope 800 key caps; LAYOUT title + score, rule strip, keyboard centred, action bar */
 .stage{background:radial-gradient(ellipse at 50% 30%,#3a2c22,#211812 70%);display:grid;place-items:center;padding:14px;overflow:hidden}
 .wrap{width:100%;container-type:inline-size;display:grid;place-items:center}
 .kb{--k:min(calc((100cqw - 26px) / 13.6),64px);background:linear-gradient(#2d2d33,#1f1f24);border-radius:18px;padding:12px;box-shadow:0 10px 0 #121215,0 18px 30px rgba(0,0,0,.4),inset 0 1px 0 #44444c;display:flex;flex-direction:column;gap:calc(var(--k) * .14);align-items:center}
 .row{display:flex;gap:calc(var(--k) * .14)}
-.key{width:var(--k);height:calc(var(--k) * var(--kh,1.12));border:0;border-radius:calc(var(--k) * .16);background:linear-gradient(#3d3d45,#33333a);box-shadow:0 calc(var(--k) * .07) 0 #18181c,inset 0 1px 0 #55555e;color:#8b8b96;font:800 calc(var(--k) * .42) Rubik,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;position:relative;transition:transform .08s,background .15s}
+.key{width:var(--k);height:calc(var(--k) * var(--kh,1.12));border:0;border-radius:calc(var(--k) * .16);background:linear-gradient(#3d3d45,#33333a);box-shadow:0 calc(var(--k) * .07) 0 #18181c,inset 0 1px 0 #55555e;color:#8b8b96;font:800 calc(var(--k) * .42) Manrope,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;position:relative;transition:transform .08s,background .15s}
 .key:active{transform:translateY(2px)}
 .key.blank{color:transparent}
 .key.lit{background:linear-gradient(#ffd166,#f3a712);color:#2a1a00;box-shadow:0 calc(var(--k) * .07) 0 #a86c00,0 0 calc(var(--k) * .5) rgba(255,190,60,.7)}
 .key.ok{background:linear-gradient(#5ff0a0,#28b866);color:#05250f;box-shadow:0 calc(var(--k) * .07) 0 #17733e}
 .key.ans{box-shadow:0 0 0 3px #ffd166,0 calc(var(--k) * .07) 0 #18181c;color:#ffd166}
 .key.bad{background:linear-gradient(#ff7676,#d8302b);color:#fff;animation:shake .35s}
-.key i{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;border-radius:10px;background:var(--chalk);color:#071b33;font:800 12px/20px Rubik,sans-serif;font-style:normal;padding:0 4px}
+.key i{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;border-radius:10px;background:var(--chalk);color:var(--onchalk);font:800 12px/20px Manrope,sans-serif;font-style:normal;padding:0 4px}
 .space{width:calc(var(--k) * 5.5);height:calc(var(--k) * .8);border-radius:calc(var(--k) * .16);background:linear-gradient(#3d3d45,#33333a);box-shadow:0 calc(var(--k) * .07) 0 #18181c}
 .recall .key:not(.ok):hover{background:linear-gradient(#4a4a54,#3d3d45)}
 @media(max-width:600px){.stage{padding:8px}.kb{padding:8px;border-radius:12px;--kh:1.6}.key i{top:-9px;right:-9px}}
