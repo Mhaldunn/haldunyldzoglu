@@ -6,11 +6,11 @@
 <title>Kelime Avı</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ortak.css">
 <style>
 /* VOICE game, focused reading; IDEA a printed page under a desk lamp; PICTURE the page; COLOUR cream paper, ink;
-   TYPE Literata text, Rubik UI; LAYOUT rule strip with the target word, page, answer box below */
+   TYPE Literata text, Manrope UI; LAYOUT rule strip with the target word, page, answer box below */
 .stage{background:radial-gradient(ellipse at 50% 0,#3a2c22,#211812 75%);padding:16px;overflow:hidden;display:grid}
 .paper{background:#fbf4e2;color:#2a2420;border-radius:6px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:clamp(16px,3vw,32px);overflow:auto;font:400 clamp(16px,1.9vw,19px)/1.75 Literata,Georgia,serif;max-width:760px;width:100%;margin:0 auto;transition:filter .3s}
 .paper p{margin:0}
@@ -18,12 +18,11 @@
 .paper mark{background:transparent;color:inherit;border-radius:4px;padding:0 2px}
 .paper mark.t{background:#9ee6b4;box-shadow:0 0 0 1px #2a9d4b}
 .paper mark.d{text-decoration:underline wavy #d8302b;text-underline-offset:4px}
-.word{display:inline-block;background:var(--chalk);color:#071b33;border-radius:8px;padding:0 10px;font-weight:800}
-:root[data-theme=light] .word{color:#fff}
+.word{display:inline-block;background:var(--chalk);color:var(--onchalk);border-radius:8px;padding:0 10px;font-weight:800}
 .ans{display:flex;gap:8px;align-items:center;flex:1}
-.ans input{width:110px;font:800 22px Rubik,sans-serif;text-align:center;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px;min-height:48px}
+.ans input{width:110px;font:800 22px Manrope,sans-serif;text-align:center;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px;min-height:48px}
 .ans input:focus{outline:none;border-color:var(--chalk)}
-.step{width:48px;min-height:48px;border:0;border-radius:12px;background:var(--line);color:var(--ink);font:800 22px Rubik,sans-serif;cursor:pointer}
+.step{width:48px;min-height:48px;border:0;border-radius:12px;background:var(--line);color:var(--ink);font:800 22px Manrope,sans-serif;cursor:pointer}
 @media(max-width:600px){.stage{padding:8px}.ans input{width:80px}}
 </style>
 </head>
