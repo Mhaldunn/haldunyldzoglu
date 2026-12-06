@@ -54,10 +54,11 @@
 .row small b{color:var(--ink);font-size:16px}
 .row .btn{width:auto;min-height:40px;padding:8px 18px;font-size:15px;border-radius:999px}
 /* minyatürler */
-.p1{background:radial-gradient(ellipse at 50% 40%,#1d8a58,#167048 50%,#0d4f32);box-shadow:inset 0 0 0 8px #6b3d22}
-.ball{position:absolute;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;box-shadow:4px 5px 0 rgba(0,0,0,.28)}
+.p1{background:radial-gradient(circle,rgba(75,91,211,.14) 1.2px,transparent 1.6px) 0 0/22px 22px,radial-gradient(70% 80% at 90% 100%,rgba(140,170,255,.55),transparent 70%),linear-gradient(160deg,#fff,#d6e4ff);box-shadow:inset 0 0 0 1px rgba(75,91,211,.12)}
+:root[data-theme=dark] .p1{background:radial-gradient(circle,rgba(139,152,255,.16) 1.2px,transparent 1.6px) 0 0/22px 22px,radial-gradient(60% 70% at 20% 10%,rgba(139,152,255,.25),transparent 70%),linear-gradient(160deg,#282c3e,#181b28)}
+.ball{position:absolute;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;box-shadow:0 10px 20px -8px rgba(40,50,120,.45),inset 0 -4px 8px rgba(0,0,0,.18),inset 0 3px 6px rgba(255,255,255,.35)}
 .ball span{background:#fffaf0;color:#17120f;font:800 14px Manrope,sans-serif;border-radius:999px;padding:2px 6px}
-.ball.k{background:#1d1b1f}.ball.k span{color:#9d968a}
+.ball.k{background:#3a4378}.ball.k span{color:#8a90b0}
 .p2{background:radial-gradient(ellipse at 50% 30%,#3a2c22,#211812)}
 .kb{background:#26262b;border-radius:10px;padding:8px;display:grid;gap:5px}
 .kb div{display:flex;gap:5px;justify-content:center}
